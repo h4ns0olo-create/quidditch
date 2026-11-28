@@ -137,3 +137,13 @@ Pruebas automáticas con 80 alumnos simulados y el tablón de tareas (menos de 1
 cd quiz
 npm test
 ```
+
+## Guía en imágenes (carrusel de Instagram)
+`herramientas/guia-carrusel.js` crea las 4 imágenes de la guía para profesores (1080x1350) con capturas reales
+de la página y datos inventados. Si cambia la página, se vuelve a ejecutar (necesita Playwright, solo en la
+computadora donde se genera; Render no lo usa):
+```bash
+cd quiz
+node herramientas/guia-carrusel.js carpeta-de-salida
+```
+
