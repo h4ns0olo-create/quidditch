@@ -158,6 +158,16 @@
             <path d="M46 47l6-6l6 6l-6 11z" fill="#c0392b" ${trazo} stroke-width="1.8"/>
             <path d="M46 47h12" stroke="#f3b0a8" stroke-width="1.2"/>
             ${destello(11, 13, 4)}`,
+    // Herbología: maceta con una mandrágora asomando entre sus hojas
+    herbologia: `<path d="M32 30q-14-4-18-16q12 0 18 12z" fill="#7cc06a" ${trazo} stroke-width="2"/>
+            <path d="M32 30q14-4 18-16q-12 0-18 12z" fill="#5fae55" ${trazo} stroke-width="2"/>
+            <path d="M32 31q-2-14 4-24q4 12-4 24z" fill="#8fd17a" ${trazo} stroke-width="2"/>
+            <ellipse cx="32" cy="37" rx="9" ry="8" fill="#d9b48a" ${trazo} stroke-width="2"/>
+            <circle cx="29" cy="36" r="1.4" fill="${T}"/><circle cx="35" cy="36" r="1.4" fill="${T}"/>
+            <path d="M30 40q2 1.6 4 0" ${linea} stroke-width="1.5"/>
+            <path d="M14 42h36l-4 18H18z" fill="#c8693a" ${trazo}/>
+            <path d="M12 41h40v6H12z" fill="#b25a2f" ${trazo} stroke-width="2"/>
+            ${destello(53, 34, 4)}${destello(10, 26, 3.5)}`,
     // Asignatura todavía sin nombre: libro abierto
     nueva: `<path d="M8 17q12-4 24 2q12-6 24-2v35q-12-4-24 2q-12-6-24-2z" fill="#fbf5e6" ${trazo}/>
             <path d="M32 19v35" ${linea}/>

@@ -55,7 +55,7 @@ async function main() {
   const servidor = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: {
       ...process.env, PORT: String(PUERTO), RENDER: '',
-      CLAVES_CURSOS: '1 = Fénix ; 4=mandragora;7=escoba;8=escoba; 14=nada; sinigual',
+      CLAVES_CURSOS: '1 = Fénix ; 4=mandragora;7=escoba;8=escoba; 15=nada; sinigual',
       SEGUNDOS_MIN: '2', BORRAR_TRAS_PUBLICAR_MS: '3000', BORRAR_SIN_PUBLICAR_MS: '600000',
       MINUTO_TABLON_MS: '300',   // en la prueba, 1 "minuto" del tablón dura 0,3 s (10 min = 3 s)
     },
@@ -67,7 +67,7 @@ async function main() {
 
   try {
     console.log('\n1. Contraseñas de los cursos');
-    comprobar(salida.includes('Cursos con contraseña: 4 de 13 (1, 4, 7, 8)'), 'se leen los cursos 1, 4, 7 y 8; el 14 (no existe) se descarta');
+    comprobar(salida.includes('Cursos con contraseña: 4 de 14 (1, 4, 7, 8)'), 'se leen los cursos 1, 4, 7 y 8; el 15 (no existe) se descarta');
     comprobar(salida.includes('Los cursos 7, 8 comparten contraseña'), 'avisa de que los cursos 7 y 8 comparten contraseña (mismo profesor)');
     comprobar(!salida.toLowerCase().includes('escoba') && !salida.toLowerCase().includes('fénix'), 'los avisos no muestran las contraseñas');
     comprobar((await post('/api/profe/entrar', { clave: 'otra' })).error === 'Contraseña incorrecta.', 'contraseña incorrecta rechazada');

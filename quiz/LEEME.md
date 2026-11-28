@@ -79,13 +79,13 @@ Se guardan todas en **una sola variable** de Render llamada `CLAVES_CURSOS`, as�
 | 4 | Transformaciones | 11 | Alquimia |
 | 5 | Vuelo | 12 | Aparición |
 | 6 | Estudios muggles | 13 | Cuidado de criaturas mágicas |
-| 7 | Astronomía | | |
+| 7 | Astronomía | 14 | Herbología |
 
 Si cambian las asignaturas, hay que cambiar la lista en `server.js` y en `public/index.html` (con su dibujo de
 `public/dibujos.js`).
 
 Para comprobar que quedó bien: abre `https://TU-DIRECCION.onrender.com/salud`. Debe decir
-`"cursosConfigurados":13`.
+`"cursosConfigurados":14`.
 
 Para cambiar una contraseña: Render → tu servicio del quiz → **Environment** → editar `CLAVES_CURSOS` →
 **Save Changes**. El servicio se reinicia solo (los quizzes abiertos en ese momento se pierden: hazlo cuando no

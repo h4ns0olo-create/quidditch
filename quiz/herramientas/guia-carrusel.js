@@ -255,7 +255,7 @@ const paso = (n, archivo, html) => `<div class="paso"><div class="foto">${img(ar
   <div class="texto"><div class="num">${n}</div>${html}</div></div>`;
 
 function portada(dibujos) {
-  const cursos = ['dclao', 'duelo', 'pociones', 'transformaciones', 'vuelo', 'muggles', 'astronomia', 'historia', 'encantamientos', 'adivinacion', 'alquimia', 'aparicion', 'criaturas'];
+  const cursos = ['dclao', 'duelo', 'pociones', 'transformaciones', 'vuelo', 'muggles', 'astronomia', 'historia', 'encantamientos', 'adivinacion', 'alquimia', 'aparicion', 'criaturas', 'herbologia'];
   const casas = ['Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
   const icono = (n, t) => `<span style="display:inline-block;width:${t}px;height:${t}px;margin:6px">${dibujos[n].replace('width="64" height="64"', `width="${t}" height="${t}"`)}</span>`;
   return `<!doctype html><html lang="es"><meta charset="utf-8"><style>${ESTILO}
@@ -290,7 +290,7 @@ async function montar(navegador, c) {
   const p = await navegador.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: 1 });
   await p.goto('about:blank');
   await p.addScriptTag({ path: path.join(RAIZ, 'public', 'dibujos.js') });
-  const nombres = ['dclao', 'duelo', 'pociones', 'transformaciones', 'vuelo', 'muggles', 'astronomia', 'historia', 'encantamientos', 'adivinacion', 'alquimia', 'aparicion', 'criaturas', 'Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
+  const nombres = ['dclao', 'duelo', 'pociones', 'transformaciones', 'vuelo', 'muggles', 'astronomia', 'historia', 'encantamientos', 'adivinacion', 'alquimia', 'aparicion', 'criaturas', 'herbologia', 'Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
   const dibujos = await p.evaluate((ns) => Object.fromEntries(ns.map((n) => [n, dibujoSVG(n)])), nombres);
   const diapositivas = [
     portada(dibujos),

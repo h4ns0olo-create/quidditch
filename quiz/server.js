@@ -54,6 +54,7 @@ const CURSOS = [
   'Alquimia',                           // 11
   'Aparición',                          // 12
   'Cuidado de criaturas mágicas',       // 13
+  'Herbología',                         // 14
 ];
 
 // Quita mayúsculas, tildes y espacios repetidos: "  Ánna  María" -> "anna maria".
