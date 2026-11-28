@@ -85,26 +85,29 @@ async function entrar(p, nombre, casa) {
 
 // ---------------------------------------------------------------- Capturas
 // Recorta la zona que ocupan los elementos indicados (con un margen) y marca en naranja el botón del paso.
-async function captura(p, incluir, marcar, { margen = 14, quitarBanners = true, ocultar = [] } = {}) {
-  await p.evaluate(({ marcar, NARANJA, quitarBanners, ocultar }) => {
-    document.querySelectorAll('.oculto-carrusel').forEach((e) => e.classList.remove('oculto-carrusel'));
+async function captura(p, incluir, marcar, { margen = 14, quitarBanners = true, ocultar = [], quitar = [], anchoCompleto = false } = {}) {
+  await p.evaluate(({ marcar, NARANJA, quitarBanners, ocultar, quitar }) => {
+    document.querySelectorAll('.oculto-carrusel, .fuera-carrusel').forEach((e) => e.classList.remove('oculto-carrusel', 'fuera-carrusel'));
     for (const sel of ocultar) document.querySelectorAll(sel).forEach((e) => e.classList.add('oculto-carrusel'));
+    for (const sel of quitar) document.querySelectorAll(sel).forEach((e) => e.classList.add('fuera-carrusel'));
     document.querySelectorAll('.marca-carrusel').forEach((e) => e.classList.remove('marca-carrusel'));
     if (!document.getElementById('estilo-carrusel')) {
       const st = document.createElement('style');
       st.id = 'estilo-carrusel';
-      st.textContent = `.marca-carrusel { outline: 5px solid ${NARANJA} !important; outline-offset: 4px !important; box-shadow: 0 0 0 11px rgba(255,138,31,.28) !important; position: relative; z-index: 5; }
+      st.textContent = `.marca-carrusel { outline: 5px solid ${NARANJA} !important; outline-offset: 4px !important; box-shadow: 0 0 0 11px rgba(255,138,31,.28) !important; }
         .snitch, .snitch .ala { animation: none !important; }
-        .oculto-carrusel { visibility: hidden !important; }`;
+        .oculto-carrusel { visibility: hidden !important; }
+        .fuera-carrusel { display: none !important; }`;
       document.head.appendChild(st);
     }
     if (quitarBanners) { document.querySelectorAll('#banners .banner').forEach((b) => b.remove()); document.getElementById('flash').classList.add('oculto'); }
     if (marcar) document.querySelector(marcar).classList.add('marca-carrusel');
-  }, { marcar, NARANJA, quitarBanners, ocultar });
+  }, { marcar, NARANJA, quitarBanners, ocultar, quitar });
   const primero = await p.$(incluir[0]);
-  await primero.scrollIntoViewIfNeeded();
-  await esperar(150);
-  const caja = await p.evaluate(({ incluir, margen }) => {
+  const enCapa = await primero.evaluate((e) => !!e.closest('.capa'));
+  if (!enCapa) { await primero.scrollIntoViewIfNeeded(); await esperar(150); }
+  else await p.evaluate(() => window.scrollTo(0, 0));   // pantallas flotantes: con la página arriba, lo que se ve coincide con el recorte
+  const caja = await p.evaluate(({ incluir, margen, anchoCompleto }) => {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     for (const sel of incluir) {
       const r = document.querySelector(sel).getBoundingClientRect();
@@ -112,10 +115,14 @@ async function captura(p, incluir, marcar, { margen = 14, quitarBanners = true, 
     }
     const ancho = document.documentElement.clientWidth;
     x1 = Math.max(0, x1 - margen); x2 = Math.min(ancho, x2 + margen);
-    return { x: x1, y: y1 - margen + window.scrollY, width: x2 - x1, height: y2 - y1 + 2 * margen };
-  }, { incluir, margen });
-  const buf = await p.screenshot({ clip: caja, fullPage: true });
-  await p.evaluate(() => document.querySelectorAll('.oculto-carrusel, .marca-carrusel').forEach((e) => e.classList.remove('oculto-carrusel', 'marca-carrusel')));
+    if (anchoCompleto) { x1 = 0; x2 = ancho; }
+    // Las pantallas que flotan encima (retos, snitch) se capturan tal como se ven, sin "página completa"
+    const fijo = !!document.querySelector(incluir[0]).closest('.capa');
+    return { fijo, x: x1, y: Math.max(0, y1 - margen) + (fijo ? 0 : window.scrollY), width: x2 - x1, height: y2 - y1 + 2 * margen };
+  }, { incluir, margen, anchoCompleto });
+  const { fijo, ...clip } = caja;
+  const buf = await p.screenshot({ clip, fullPage: !fijo });
+  await p.evaluate(() => document.querySelectorAll('.oculto-carrusel, .marca-carrusel, .fuera-carrusel').forEach((e) => e.classList.remove('oculto-carrusel', 'marca-carrusel', 'fuera-carrusel')));
   return 'data:image/png;base64,' + buf.toString('base64');
 }
 
@@ -200,16 +207,43 @@ async function sacarCapturas() {
   // 9: snitch (en la práctica del buscador, que es la misma pantalla)
   const prac = await nuevaPagina(AVATARES.Tomas);
   c[11] = await captura(prac, ['#f-entrar button[type=submit]', '#ir-practica'], '#ir-practica', { ocultar: ['#ir-admin'] });
-  await prac.click('#ir-practica');
-  await prac.click('[data-practica="buscador"]');
-  for (let intento = 0; intento < 6 && !c[9]; intento++) {
-    await prac.waitForSelector('#capa-snitch.senal', { timeout: 20000 });
-    c[9] = await captura(prac, ['#sn-zona'], '#sn-zona', { margen: 10 });
+  // La snitch se ve menos de un segundo: se comprueba que seguía en pantalla al capturar; si no, se vuelve a intentar.
+  for (let intento = 0; intento < 8 && !c[9]; intento++) {
+    const ps = intento ? await nuevaPagina(AVATARES.Tomas) : prac;
+    await ps.click('#ir-practica');
+    await ps.click('[data-practica="buscador"]');
+    await ps.waitForSelector('#capa-snitch.senal', { timeout: 20000 });
+    const img = await captura(ps, ['#sn-zona'], '#sn-zona', { margen: 10 });
+    if (await ps.$('#capa-snitch.senal')) c[9] = img;
+    await ps.context().close();
   }
 
-  // 12: torneo
-  const t = await nuevaPagina(AVATARES.Valentina);
-  c[12] = await captura(t, ['#torneo'], '#btn-torneo', { margen: 8 });
+  // 12-15: práctica libre (cazador)
+  const pc = await nuevaPagina(AVATARES.Valentina);
+  await pc.click('#ir-practica');
+  await pc.waitForSelector('#p-practica:not(.oculto) [data-practica="cazador"]');
+  c[12] = await captura(pc, ['#p-practica .panel p.suave', '#practicas [data-practica="guardian"]'], '#practicas [data-practica="cazador"]', { margen: 10, ocultar: ['#practicas [data-practica="golpeador"]', '#practicas [data-practica="buscador"]'] });
+  await pc.click('[data-practica="cazador"]');
+  const tocarEnLoVerde = (congelar) => pc.evaluate((congelar) => new Promise((ok) => {
+    const zona = document.querySelector('#vis-toque .zona'), marca = document.querySelector('#vis-marca');
+    const paso = () => {
+      const z = zona.getBoundingClientRect(), m = marca.getBoundingClientRect(), x = m.left + m.width / 2;
+      if (!congelar && Math.abs(x - (z.left + z.width / 2)) < z.width * 0.2) { document.querySelector('#btn-tap').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); ok(); }
+      else if (congelar && x > z.left - z.width * 0.6 && x < z.left - z.width * 0.1) { window.requestAnimationFrame = () => 0; ok(); }
+      else requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+  }), congelar);
+  await pc.waitForSelector('#capa-reto:not(.oculto) #vis-marca');
+  await tocarEnLoVerde(false);              // acierta: sube al nivel 2
+  await esperar(2300);
+  await pc.waitForFunction(() => document.querySelector('#reto-resultado').classList.contains('oculto'));
+  await tocarEnLoVerde(true);               // nivel 2: congela la quaffle cerca de lo verde
+  c[13] = await captura(pc, ['#reto-titulo', '#vis-toque', '#btn-tap'], '#btn-tap', { quitar: ['#reto-escena', '#reto-ayuda'] });
+  c[14] = await captura(pc, ['#salir-reto'], '#salir-reto', { margen: 14, anchoCompleto: true });
+  await pc.click('#salir-reto');
+  await pc.waitForSelector('#practica-resultado:not(.oculto)');
+  c[15] = await captura(pc, ['#practica-resultado'], null, { margen: 8 });
 
   jefe.ws.close();
   return c;
@@ -278,15 +312,18 @@ const PASOS = [
   [8, 'Toca el botón cuando la pelota esté en la zona verde.'],
   [9, 'Si eres buscador, toca en cuanto veas la snitch. Cuidado con las polillas.'],
   [10, 'Si eres comentarista, escribe lo que pasa y toca Enviar comentario.'],
-  [11, 'Para entrenar cuando quieras, toca Práctica libre.'],
-  [12, 'En la portada está el Torneo de las Casas. Toca aquí para ver el cuadro.'],
+  [11, 'Para entrenar cuando quieras, toca Práctica libre en la portada.'],
+  [12, 'Elige la posición que quieres practicar.'],
+  [13, 'Toca cuando la pelota esté en lo verde. Cada acierto sube de nivel. Tienes 3 vidas.'],
+  [14, 'Para salir cuando quieras, toca Terminar.'],
+  [15, 'Al final verás tu nivel y tu récord. En niveles altos ganas premios para tu avatar.'],
 ];
-const SECCIONES = ['Antes del partido', 'En la sala', 'Durante el partido', 'Y además'];
+const SECCIONES = ['Antes del partido', 'En la sala', 'Durante el partido', 'Comentar y practicar', 'Práctica libre'];
 
 function htmlPortada() {
   return `<div class="portada">${SNITCH}
     <h1 class="titulo">CÓMO JUGAR<br>AL QUIDDITCH</h1>
-    <p class="sub">Guía paso a paso para jugadores, comentaristas y espectadores</p>
+    <p class="sub">Guía paso a paso para jugar, comentar y practicar</p>
     <div class="enlace"><small>Entra desde el celular a</small>${DIRECCION.replace('https://', '')}</div>
     <div class="panel antes"><h2>Antes de empezar</h2><ul>
       <li>Pide a la administración el código de la sala.</li>

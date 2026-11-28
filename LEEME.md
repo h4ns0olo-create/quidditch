@@ -72,11 +72,8 @@ campeón (ganar 2 partidos oficiales), trofeo (ganar la final del torneo: al cre
 marca la casilla "Es la final del torneo"),
 unicornio (nivel 60 en la práctica libre, cualquier posición) y unicornio dorado (nivel 100). Quien ya tenía esos
 niveles de antes recibe los premios al abrir la página.
-**🏆 Torneo de las Casas** (tipo Mundial), en la portada: semifinal 1 (Slytherin vs Ravenclaw, 28 nov), semifinal 2
-(Hufflepuff vs Gryffindor, 5 dic), tercer puesto (los perdedores, 12 dic) y final (los ganadores, 19 dic). Se ve el
-próximo partido y, con "Ver el cuadro del torneo", el cuadro completo con resultados y, al final, la tabla del 1.º al 4.º.
-Los resultados se apuntan a mano en `public/index.html`, en `TORNEO` (campo `marcador: [equipo A, equipo B]`); el tercer
-puesto y la final se rellenan solos. Cada partido se crea como partido oficial; en la final se marca "Es la final del torneo".
+**🏆 Torneo de las Casas:** cancelado por ahora. El código sigue en `public/index.html` (`TORNEO_ACTIVO = false`):
+con `true` vuelven el cuadro en la portada, la casilla "Es la final del torneo" y el premio del trofeo.
 **Palco y capitanes**: comentaristas, espectadores y administración aparecen con su
 retrato en "🏟️ En el palco", debajo del estadio, y en la lista de invitados; los comentarios salen con la carita de quien
 los escribe. Quien activa la administración con la clave de capitanes lleva una insignia plateada con una "C" junto a su
@@ -118,6 +115,6 @@ y en `RETOS` el ancho de la zona (`ancho`), la velocidad (`periodo`) y el tiempo
 ## Carrusel de Instagram "Cómo jugar al Quidditch"
 
 `node herramientas/carrusel.js` arranca el juego en local, juega con personajes inventados en iPhones simulados,
-saca las capturas (con el botón de cada paso marcado en naranja) y deja 5 imágenes de 1080x1350 en la carpeta
-`carrusel/` (portada + 12 pasos, 3 por imagen). Si la página cambia, se vuelve a ejecutar y listo. Los textos de
+saca las capturas (con el botón de cada paso marcado en naranja) y deja 6 imágenes de 1080x1350 en la carpeta
+`carrusel/` (portada + 15 pasos, 3 por imagen: entrar, la sala, el partido, comentar y la práctica libre). Si la página cambia, se vuelve a ejecutar y listo. Los textos de
 los pasos están en `PASOS`, dentro del mismo archivo.

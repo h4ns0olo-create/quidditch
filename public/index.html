@@ -716,6 +716,9 @@
   // ---------- Selectores de casa
   // ---------- Torneo de las Casas (tipo Mundial). Después de cada partido se apunta aquí el marcador [equipo A, equipo B]
   // (y "ganador: 'A'" o "'B'" solo si hubiera empate). El tercer puesto y la final se rellenan solos con los resultados.
+  // El torneo está cancelado por ahora: con TORNEO_ACTIVO = false no sale el cuadro, ni la casilla de la final, ni el trofeo.
+  // Para reactivarlo, poner true (y actualizar fechas y equipos abajo).
+  const TORNEO_ACTIVO = false;
   const TORNEO = {
     nombre: 'Torneo de las Casas',
     partidos: {
@@ -776,7 +779,8 @@
     $('torneo').innerHTML = html;
   }
   $('torneo').addEventListener('click', (e) => { if (e.target.closest('#btn-torneo')) { torneoAbierto = !torneoAbierto; pintarTorneo(); } });
-  pintarTorneo();
+  if (TORNEO_ACTIVO) pintarTorneo();
+  else { $('torneo').remove(); $('final-caja').remove(); }
 
   function pintarCasas() {
     $('emblemas').innerHTML = Object.keys(CASAS).map((c) => `<div class="emblema" style="${vars(c)}" title="${c}">${CASAS[c].emo}</div>`).join('');
@@ -796,7 +800,7 @@
     if (tipoSala === 'duelo') $('ayuda-tipo').textContent = 'Duelos: dos aspirantes a buscador o a guardián se enfrentan al mejor de 5. Los demás pueden mirar. Sirve la clave de capitanes.';
     $('equipos-caja').classList.toggle('oculto', tipoSala === 'duelo');
     $('formatos-caja').classList.toggle('oculto', tipoSala !== 'entrenamiento');
-    $('final-caja').classList.toggle('oculto', tipoSala !== 'oficial');
+    if ($('final-caja')) $('final-caja').classList.toggle('oculto', tipoSala !== 'oficial');
     for (const b of document.querySelectorAll('[data-formato]')) b.classList.toggle('elegida', b.dataset.formato === formatoSala);
     $('l-clave').textContent = tipoSala === 'oficial' ? 'Contraseña de administración' : 'Contraseña (de administración o de capitanes)';
     $('f-admin').querySelector('button[type=submit]').textContent = tipoSala === 'duelo' ? '⚔️ Crear sala de duelos' : '✨ Crear sala';
@@ -827,7 +831,7 @@
     e.preventDefault();
     if (elegidas.A === elegidas.B && tipoSala === 'oficial') return avisar('En un partido oficial los dos equipos deben ser de casas distintas.');
     claveAdmin = $('i-clave').value;
-    mandar({ t: 'crear_sala', tipo: tipoSala, formato: formatoSala, clave: claveAdmin, codigo: $('i-codigo-nuevo').value, equipoA: elegidas.A, equipoB: elegidas.B, final: tipoSala === 'oficial' && $('i-final').checked });
+    mandar({ t: 'crear_sala', tipo: tipoSala, formato: formatoSala, clave: claveAdmin, codigo: $('i-codigo-nuevo').value, equipoA: elegidas.A, equipoB: elegidas.B, final: tipoSala === 'oficial' && !!$('i-final') && $('i-final').checked });
   });
   $('admin-entrar').addEventListener('click', () => {
     $('i-codigo').value = $('admin-codigo').textContent;
@@ -1263,7 +1267,7 @@
     ['maquillaje', 'Maquillaje', [['ninguno', 'Ninguno'], ['natural', '🌸 Natural'], ['oscuro', '🖤 Oscuro']]],
     ['accesorios', 'Accesorios (puedes elegir varios; en la cabeza, solo uno)', [['gafas', '👓 Gafas'], ['bufanda', '🧣 Bufanda'], ['aretes', '💎 Aretes'],
       ['vuelo', '🥽 Gafas de vuelo'], ['cinta', '🎽 Cinta deportiva'], ['lazo', '🎀 Moño'], ['flor', '🌺 Flor'], ['diadema', '👸 Diadema'], ['corona', '👑 Corona', 'corona'], ['campeon', '🌿 Laurel de campeón', 'campeon'],
-      ['medalla', '🥇 Medalla', 'medalla'], ['trofeo', '🏆 Trofeo', 'trofeo']], true],
+      ['medalla', '🥇 Medalla', 'medalla'], ...(TORNEO_ACTIVO ? [['trofeo', '🏆 Trofeo', 'trofeo']] : [])], true],
     ['uniforme', 'Uniforme del retrato', [['escolar', '🎓 Escolar'], ['quidditch', '🧹 Quidditch']]],
     ['escoba', 'Escoba', [['clasica', 'Clásica'], ['veloz', 'Veloz'], ['antigua', 'Antigua']]],
     ['escobaColor', 'Madera', Object.entries(COLOR_ESCOBA).map(([k, c]) => [k, c, k === 'dorada' ? 'escoba_dorada' : null])],
@@ -1278,7 +1282,7 @@
     snitch_mascota: { nombre: 'Snitch mascota', como: 'Atrapa la snitch en un partido o entrenamiento' },
     medalla: { nombre: 'Medalla', como: 'Gana un partido oficial' },
     campeon: { nombre: 'Laurel de campeón', como: 'Gana 2 partidos oficiales' },
-    trofeo: { nombre: 'Trofeo', como: 'Gana la final del torneo' },
+    ...(TORNEO_ACTIVO ? { trofeo: { nombre: 'Trofeo', como: 'Gana la final del torneo' } } : {}),
     unicornio: { nombre: 'Unicornio', como: 'Llega al nivel 60 en la práctica libre (cualquier posición)' },
     unicornio_dorado: { nombre: 'Unicornio dorado', como: 'Llega al nivel 100 en la práctica libre (cualquier posición)' },
   };
