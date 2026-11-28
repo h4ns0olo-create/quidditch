@@ -1,4 +1,4 @@
-// Regalos del Baile de Navidad: nombre, descripción y dibujo (SVG hecho a mano, igual en todos los celulares).
+// Regalos de La Lechucería: nombre, descripción y dibujo (SVG hecho a mano, igual en todos los celulares).
 // Para quitar un regalo, borra su línea aquí y su id en la lista "regalos" de supabase.sql.
 (function () {
   const brillo = (x, y, r, c = '#ffd56b') =>
@@ -261,19 +261,16 @@
   };
 
   // cat: flores | postres | peluches | magia  ·  d: la descripción bonita que acompaña al regalo
-  // oculto: ya no se puede elegir, pero se sigue dibujando en los regalos que ya se mandaron
   const LISTA = [
     { id: 'ramo_rosas', cat: 'flores', e: '🌹', n: 'Ramo de rosas', d: 'Una por cada vez que me hiciste sonreír' },
     { id: 'ramo_tulipanes', cat: 'flores', e: '🌷', n: 'Ramo de tulipanes', d: 'Dicen lo que a mí me da vergüenza decir' },
     { id: 'ramo_margaritas', cat: 'flores', e: '🌼', n: 'Ramo de margaritas', d: 'Me quiere, no me quiere… ¡sí me quiere!' },
-    { id: 'ramo_girasoles', cat: 'flores', e: '🌻', n: 'Ramo de girasoles', d: 'Porque contigo todo es más soleado, hasta en diciembre' },
-    { id: 'ramo_lirios', cat: 'flores', e: '🤍', n: 'Ramo de lirios', d: 'Elegantes, como vas a estar en el baile' },
-    { id: 'ramo_mixto', oculto: true, cat: 'flores', e: '💐', n: 'Ramo de flores mágicas', d: 'Recogidas a escondidas en los invernaderos de la profesora Sprout' },
+    { id: 'ramo_girasoles', cat: 'flores', e: '🌻', n: 'Ramo de girasoles', d: 'Porque contigo todo es más soleado' },
+    { id: 'ramo_lirios', cat: 'flores', e: '🤍', n: 'Ramo de lirios', d: 'Elegantes y delicados, como tú' },
     { id: 'rosa', cat: 'flores', e: '🌹', n: 'Rosa encantada', d: 'Nunca se marchita, como este recuerdo' },
-    { id: 'ramillete', oculto: true, cat: 'flores', e: '💐', n: 'Ramillete para el baile', d: 'Para la muñeca o la solapa: así todos sabrán con quién vas' },
     { id: 'pastel', cat: 'postres', e: '🥧', n: 'Pastel de calabaza', d: 'Recién salido de las cocinas de Hogwarts (gracias, elfos)' },
     { id: 'pastel_chocolate', cat: 'postres', e: '🍫', n: 'Pastel de chocolate', d: 'Mejor que cualquier chocolate contra dementores' },
-    { id: 'tres_leches', cat: 'postres', e: '🍰', n: 'Pastel de tres leches', d: 'Tres leches, dos cucharas y un baile juntos' },
+    { id: 'tres_leches', cat: 'postres', e: '🍰', n: 'Pastel de tres leches', d: 'Tres leches, dos cucharas y una tarde juntos' },
     { id: 'pastel_fresas', cat: 'postres', e: '🍓', n: 'Pastel de fresa con crema', d: 'Dulce, como cada rato contigo' },
     { id: 'pie_limon', cat: 'postres', e: '🍋', n: 'Pie de limón', d: 'Un poquito ácido, un poquito dulce… como nuestras charlas' },
     { id: 'rana', cat: 'postres', e: '🐸', n: 'Rana de chocolate', d: 'Con cromo de mago incluido… ojalá te salga Dumbledore' },
@@ -282,8 +279,6 @@
     { id: 'gato', cat: 'peluches', e: '🐱', n: 'Gato de peluche', d: 'Ronronea cada vez que piensas en mí' },
     { id: 'conejo', cat: 'peluches', e: '🐰', n: 'Conejito de peluche', d: 'Para abrazarlo cuando me extrañes' },
     { id: 'crup', cat: 'peluches', e: '🐶', n: 'Crup de peluche', d: 'Un cachorrito con dos colas: una para cada uno' },
-    { id: 'kneazle', oculto: true, cat: 'peluches', e: '🐈', n: 'Kneazle de peluche', d: 'Siempre sabe en quién se puede confiar… y te eligió a ti' },
-    { id: 'escarbato', oculto: true, cat: 'peluches', e: '🪙', n: 'Escarbato de peluche', d: 'Se queda con todo lo que brilla… por eso no se separa de ti' },
     { id: 'micropuff', cat: 'peluches', e: '🩷', n: 'Micropuff de peluche', d: 'Cabe en el bolsillo… y en el corazón' },
     { id: 'hipogrifo', cat: 'peluches', e: '🪶', n: 'Hipogrifo bebé de peluche', d: 'Hazle una reverencia y te será fiel para siempre' },
     { id: 'fenix', cat: 'peluches', e: '🔥', n: 'Fénix bebé de peluche', d: 'Si algún día se apaga, renacerá de sus cenizas, como lo nuestro' },

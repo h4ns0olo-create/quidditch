@@ -1,5 +1,5 @@
 -- =====================================================================
---  BAILE DE NAVIDAD — base de datos (Supabase)
+--  LA LECHUCERÍA — base de datos (Supabase)
 --  Cómo usarlo: en Supabase → SQL Editor → New query → pega TODO este
 --  archivo → (solo la primera vez) cambia la clave de administración → Run.
 --  Se puede volver a ejecutar sin perder datos: actualiza las funciones y
@@ -8,1061 +8,573 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
+-- ---------------------------------------------------------------- Borrón y cuenta nueva
+-- Borra todo lo de la página anterior (tablas y funciones que empiezan por "baile").
+do $$
+declare r record;
+begin
+  for r in select tablename from pg_tables where schemaname = 'public' and tablename like 'baile\_%' loop
+    execute format('drop table if exists public.%I cascade', r.tablename);
+  end loop;
+  for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'baile%' loop
+    execute format('drop function if exists %s cascade', r.f);
+  end loop;
+end $$;
+
 -- ---------------------------------------------------------------- Ajustes
-create table if not exists baile_config (clave text primary key, valor text not null);
-insert into baile_config (clave, valor) values
-  ('sombrero',   'si'),                        -- 'si' = se pueden mandar invitaciones; 'no' = en pausa
-  ('cierre',     '2026-12-04 23:59:59-03'),    -- hasta cuándo se puede invitar (hora de Argentina: -03)
-  ('baile',      '2026-12-05 00:00:00-03'),    -- cuándo se abren los regalos "sorpresa"
-  ('horas',      '12'),                        -- horas para responder a una invitación antes de que caduque
-  ('minimo',     '3'),                         -- cosas en común que hacen falta como mínimo para ver a alguien
-  ('nota_libre', 'si')                         -- 'si' = se puede escribir una carta propia; 'no' = solo frases hechas
-on conflict (clave) do nothing;
+create table if not exists lech_config (clave text primary key, valor text not null);
 
 -- 🔑 CLAVE DE ADMINISTRACIÓN (solo la primera vez): cambia CAMBIA-ESTA-CLAVE por la tuya antes de pulsar Run.
 --    Si ya la pusiste antes, no hace falta tocar nada: esta línea no la cambia.
-insert into baile_config (clave, valor)
+insert into lech_config (clave, valor)
 values ('admin', extensions.crypt('CAMBIA-ESTA-CLAVE', extensions.gen_salt('bf')))
 on conflict (clave) do nothing;
 -- Para cambiarla más adelante, ejecuta solo esta línea con tu clave nueva:
--- update baile_config set valor = extensions.crypt('MI-CLAVE-NUEVA', extensions.gen_salt('bf')) where clave = 'admin';
+-- update lech_config set valor = extensions.crypt('MI-CLAVE-NUEVA', extensions.gen_salt('bf')) where clave = 'admin';
 
 -- ---------------------------------------------------------------- Tablas
-create table if not exists baile_personas (
-  id          bigint generated always as identity primary key,
-  nombre      text not null,
-  nombre_norm text not null unique,
-  pin_hash    text not null,
-  casa        text not null,
-  soy         text not null,                    -- chica | chico | otro
-  voy_con     text not null,                    -- chicas | chicos | cualquiera
-  frase       text not null default '',
-  intereses   text[] not null default '{}',
-  estado      text not null default 'busca' check (estado in ('busca', 'tiene', 'pareja')),
-  fotos_ver   int not null default 0,
-  fallos      int not null default 0,
-  bloqueo     timestamptz,
-  creado      timestamptz not null default now()
+create table if not exists lech_personas (
+  id             bigint generated always as identity primary key,
+  nombre         text not null,
+  nombre_norm    text not null unique,
+  pin_hash       text not null,
+  casa           text not null,
+  rolear         boolean not null,
+  frase          text not null default '',
+  estado         text not null default '',               -- estado de ánimo
+  gustos         text[] not null default '{}',
+  lechuza_nombre text not null default 'Lechu',
+  lechuza_color  text not null default 'canela',
+  buzon_publico  boolean not null default true,
+  especial       bigint references lech_personas(id) on delete set null,   -- ⭐ persona especial
+  mini           text,                                   -- foto de perfil pequeñita (ya recortada)
+  fallos         int not null default 0,
+  bloqueo        timestamptz,
+  creado         timestamptz not null default now()
 );
-alter table baile_personas add column if not exists crush bigint references baile_personas(id) on delete set null;
--- cómo le gustaría ir al baile: romantico | amistad | igual (se muestra en su perfil)
-alter table baile_personas add column if not exists plan text not null default 'igual';
-create table if not exists baile_fotos (
-  persona_id bigint not null references baile_personas(id) on delete cascade,
-  orden      int not null,
+create table if not exists lech_fotos (                 -- orden 0 = foto de perfil; 1 y 2 = fotos extra
+  persona_id bigint not null references lech_personas(id) on delete cascade,
+  orden      int not null check (orden between 0 and 2),
   datos      text not null,
+  recorte    jsonb not null default '{"z":1,"cx":0.5,"cy":0.5,"r":1}',
+  texto      text not null default '',
   primary key (persona_id, orden)
 );
-create table if not exists baile_sesiones (
+create table if not exists lech_sesiones (
   token      text primary key,
-  persona_id bigint not null references baile_personas(id) on delete cascade,
+  persona_id bigint not null references lech_personas(id) on delete cascade,
   creado     timestamptz not null default now()
 );
-create table if not exists baile_vetos (            -- "prefiero no ir con…"
-  persona_id bigint not null references baile_personas(id) on delete cascade,
-  vetado_id  bigint not null references baile_personas(id) on delete cascade,
-  primary key (persona_id, vetado_id)
-);
-create table if not exists baile_parejas (
+create table if not exists lech_cartas (                -- 🦉 las lechuzas
   id      bigint generated always as identity primary key,
-  a       bigint not null unique references baile_personas(id) on delete cascade,
-  b       bigint not null unique references baile_personas(id) on delete cascade,
-  origen  text not null,                        -- propia | invitacion | admin
-  visto_a boolean not null default false,
-  visto_b boolean not null default false,
-  creada  timestamptz not null default now(),
-  check (a < b)
+  de      bigint not null references lech_personas(id) on delete cascade,
+  para    bigint not null references lech_personas(id) on delete cascade,
+  papel   text not null default 'pergamino',
+  nota    text not null,
+  regalo  text,
+  musica  text,
+  anonimo boolean not null default false,
+  abierta timestamptz,                                   -- cuándo la abrió (null = sigue sellada)
+  creada  timestamptz not null default now()
 );
-create table if not exists baile_solicitudes (      -- "ya tengo pareja": la otra persona confirma
-  id     bigint generated always as identity primary key,
-  de     bigint not null references baile_personas(id) on delete cascade,
-  para   bigint not null references baile_personas(id) on delete cascade,
-  estado text not null default 'pendiente',       -- pendiente | aceptada | rechazada | cancelada
-  visto  boolean not null default false,
-  creada timestamptz not null default now()
+create index if not exists lech_cartas_para on lech_cartas (para);
+create index if not exists lech_cartas_abierta on lech_cartas (abierta);
+create table if not exists lech_reacciones (            -- ❤️ reacciones (se quedan para siempre)
+  carta_id   bigint not null references lech_cartas(id) on delete cascade,
+  persona_id bigint not null references lech_personas(id) on delete cascade,
+  emoji      text not null,
+  creada     timestamptz not null default now(),
+  primary key (carta_id, persona_id)
 );
-create table if not exists baile_invitaciones (     -- "¿vamos juntos al baile?" con regalo y carta
-  id          bigint generated always as identity primary key,
-  de          bigint not null references baile_personas(id) on delete cascade,
-  para        bigint not null references baile_personas(id) on delete cascade,
-  regalo      text not null,
-  nota        text not null default '',
-  foto        bigint,
-  titulo      text,
-  revela      boolean not null default false,     -- revela que era su admirador secreto
-  regalo_resp text, nota_resp text, foto_resp bigint, titulo_resp text,
-  revela_resp boolean not null default false,
-  estado      text not null default 'pendiente',  -- pendiente | aceptada | rechazada | caducada | cancelada
-  visto_de    boolean not null default false,
-  visto_para  boolean not null default false,
-  creada      timestamptz not null default now(),
-  cerrada     timestamptz
+create table if not exists lech_bloqueos (              -- 🚫 "quien" bloqueó a "bloqueado"
+  quien     bigint not null references lech_personas(id) on delete cascade,
+  bloqueado bigint not null references lech_personas(id) on delete cascade,
+  creado    timestamptz not null default now(),
+  primary key (quien, bloqueado)
 );
-create table if not exists baile_lechuzas (         -- regalos entre parejas
-  id       bigint generated always as identity primary key,
-  de       bigint not null references baile_personas(id) on delete cascade,
-  para     bigint not null references baile_personas(id) on delete cascade,
-  regalo   text not null,
-  nota     text not null default '',
-  sorpresa boolean not null default false,
-  leida    boolean not null default false,
-  creada   timestamptz not null default now()
-);
-alter table baile_lechuzas add column if not exists foto bigint, add column if not exists titulo text;
-create table if not exists baile_regalo_fotos (     -- fotos de los regalos propios
-  id     bigint generated always as identity primary key,
-  de     bigint not null references baile_personas(id) on delete cascade,
-  datos  text not null,
-  creada timestamptz not null default now()
-);
-create table if not exists baile_secretos (         -- 🎁 regalos para quien quieras (con tu nombre o en secreto)
-  id     bigint generated always as identity primary key,
-  de     bigint not null references baile_personas(id) on delete cascade,
-  para   bigint not null references baile_personas(id) on delete cascade,
-  regalo text not null,
-  nota   text not null default '',
-  foto   bigint,
-  titulo text,
-  leida  boolean not null default false,
-  creada timestamptz not null default now()
-);
--- los regalos que ya se mandaron se quedan anónimos (default true)
-alter table baile_secretos add column if not exists anonimo boolean not null default true;
-create table if not exists baile_bloqueos (         -- "no quiero recibir más regalos secretos de esta persona"
-  para bigint not null references baile_personas(id) on delete cascade,
-  de   bigint not null references baile_personas(id) on delete cascade,
-  primary key (para, de)
-);
-create table if not exists baile_votos (            -- 🎩 el Sombrero: 💚 me gusta / ✖️ pasar (nadie ve tus ✖️)
-  de     bigint not null references baile_personas(id) on delete cascade,
-  para   bigint not null references baile_personas(id) on delete cascade,
-  gusta  boolean not null,
-  creado timestamptz not null default now(),
-  primary key (de, para)
-);
-create table if not exists baile_matches (          -- 💚 + 💚 = match → se desbloquea la invitación
+create table if not exists lech_especiales (            -- ⭐ solicitudes de persona especial
   id      bigint generated always as identity primary key,
-  a       bigint not null references baile_personas(id) on delete cascade,
-  b       bigint not null references baile_personas(id) on delete cascade,
-  visto_a boolean not null default false,
-  visto_b boolean not null default false,
+  de      bigint not null references lech_personas(id) on delete cascade,
+  para    bigint not null references lech_personas(id) on delete cascade,
+  nota    text not null default '',
+  estado  text not null default 'pendiente',             -- pendiente | aceptada | rechazada | cancelada
+  abierta timestamptz,
+  visto   boolean not null default false,                -- quien la pidió ya vio la respuesta
   creada  timestamptz not null default now(),
-  unique (a, b),
-  check (a < b)
+  cerrada timestamptz
 );
-create table if not exists baile_externas (         -- 💌 invitación por link para una pareja de fuera de la comunidad
-  id         bigint generated always as identity primary key,
-  codigo     text not null unique,
-  de         bigint not null references baile_personas(id) on delete cascade,
-  nombre     text not null,                       -- nombre de la pareja de fuera
-  regalo     text not null,
-  nota       text not null default '',
-  foto       bigint,
-  titulo     text,
-  estado     text not null default 'pendiente',   -- pendiente | aceptada | rechazada | cancelada
-  respuesta  text not null default '',            -- lo que contesta la pareja
-  visto      boolean not null default true,       -- false cuando hay respuesta que la persona aún no vio
-  creada     timestamptz not null default now(),
-  respondida timestamptz
+create table if not exists lech_finites (               -- 🪄 Finite Incantatem: dejar de ser persona especial
+  id      bigint generated always as identity primary key,
+  de      bigint not null references lech_personas(id) on delete cascade,
+  para    bigint not null references lech_personas(id) on delete cascade,
+  motivo  text not null default '',
+  estado  text not null default 'pendiente',             -- pendiente | firmada | rechazada | cancelada
+  abierta timestamptz,
+  visto   boolean not null default false,                -- quien lo pidió ya vio la respuesta
+  creada  timestamptz not null default now(),
+  cerrada timestamptz
 );
--- 🎵 Canción que acompaña un regalo ('yt:ID[:segundo]' o 'sp:tipo:ID') y el pedacito de la letra que se dedica
-alter table baile_invitaciones add column if not exists musica text, add column if not exists letra text,
-  add column if not exists musica_resp text, add column if not exists letra_resp text;
-alter table baile_lechuzas add column if not exists musica text, add column if not exists letra text;
-alter table baile_secretos add column if not exists musica text, add column if not exists letra text;
-alter table baile_externas add column if not exists musica text, add column if not exists letra text;
--- ✂️ Cortar el hilo dorado: una pareja solo se deshace si los dos firman
-create table if not exists baile_rupturas (
-  id         bigint generated always as identity primary key,
-  de         bigint not null references baile_personas(id) on delete cascade,   -- quien lo pide
-  para       bigint not null references baile_personas(id) on delete cascade,   -- quien tiene que firmar
-  motivo     text not null,
-  firma_de   text not null,                       -- firma dibujada (imagen)
-  firma_para text,
-  estado     text not null default 'pendiente',   -- pendiente | cortada | rechazada | cancelada
-  visto_de   boolean not null default false,
-  visto_para boolean not null default false,
-  creada     timestamptz not null default now(),
-  cerrada    timestamptz
-);
-create index if not exists baile_invitaciones_estado on baile_invitaciones (estado);
-create index if not exists baile_lechuzas_para on baile_lechuzas (para);
 
--- Asignaturas: "Defensa Contra las Artes Oscuras" pasa a llamarse DCLAO (se conserva en los perfiles que ya la tenían)
-update baile_personas set intereses = array_replace(intereses, 'asignatura:defensa-contra-las-artes-oscuras', 'asignatura:dclao')
- where 'asignatura:defensa-contra-las-artes-oscuras' = any (intereses);
-
--- Pociones vuelve a ser una sola asignatura (por si alguien eligió "años mayores" o "años menores")
-update baile_personas set intereses = (select array_agg(distinct case when i in ('asignatura:pociones-anos-mayores', 'asignatura:pociones-anos-menores')
-                                                                   then 'asignatura:pociones' else i end) from unnest(intereses) i)
- where intereses && array['asignatura:pociones-anos-mayores', 'asignatura:pociones-anos-menores'];
-
--- Lo de la versión anterior (propuestas del Sombrero) ya no se usa
-drop function if exists baile_repartir();
-drop function if exists baile_cancelar_propuesta(bigint);
-drop table if exists baile_propuestas cascade;
-
--- Nadie lee las tablas directamente: todo pasa por la función baile(), que comprueba quién eres.
-alter table baile_config       enable row level security;
-alter table baile_personas     enable row level security;
-alter table baile_fotos        enable row level security;
-alter table baile_sesiones     enable row level security;
-alter table baile_vetos        enable row level security;
-alter table baile_parejas      enable row level security;
-alter table baile_solicitudes  enable row level security;
-alter table baile_invitaciones enable row level security;
-alter table baile_lechuzas     enable row level security;
-alter table baile_regalo_fotos enable row level security;
-alter table baile_secretos     enable row level security;
-alter table baile_bloqueos     enable row level security;
-alter table baile_votos        enable row level security;
-alter table baile_matches      enable row level security;
-alter table baile_externas     enable row level security;
-alter table baile_rupturas     enable row level security;
-revoke all on baile_config, baile_personas, baile_fotos, baile_sesiones, baile_vetos, baile_parejas, baile_solicitudes,
-  baile_invitaciones, baile_lechuzas, baile_regalo_fotos, baile_secretos, baile_bloqueos, baile_votos, baile_matches, baile_externas,
-  baile_rupturas from anon, authenticated;
+-- Nadie puede leer ni escribir las tablas directamente: todo pasa por la función lechuceria().
+alter table lech_config     enable row level security;
+alter table lech_personas   enable row level security;
+alter table lech_fotos      enable row level security;
+alter table lech_sesiones   enable row level security;
+alter table lech_cartas     enable row level security;
+alter table lech_reacciones enable row level security;
+alter table lech_bloqueos   enable row level security;
+alter table lech_especiales enable row level security;
+alter table lech_finites    enable row level security;
+revoke all on lech_config, lech_personas, lech_fotos, lech_sesiones, lech_cartas, lech_reacciones,
+  lech_bloqueos, lech_especiales, lech_finites from anon, authenticated;
 
 -- ---------------------------------------------------------------- Ayudantes
-create or replace function baile_cfg(k text) returns text
-language sql stable set search_path = public as $$ select valor from baile_config where clave = k $$;
-
--- 🎁 Regalos permitidos (si quitas uno en regalos.js, quítalo también aquí). 'propio' = foto de tu propio regalo.
-create or replace function baile_regalos() returns text[]
+-- 🎁 Regalos permitidos (si quitas uno en regalos.js, quítalo también aquí)
+create or replace function lech_regalos() returns text[]
 language sql immutable as $$
   select array['ramo_rosas', 'ramo_tulipanes', 'ramo_margaritas', 'ramo_girasoles', 'ramo_lirios', 'rosa',
                'pastel', 'pastel_chocolate', 'tres_leches', 'pastel_fresas', 'pie_limon', 'rana', 'grajeas',
                'lechuza', 'gato', 'conejo', 'crup', 'micropuff', 'hipogrifo', 'fenix',
-               'snitch', 'copo', 'amortentia', 'propio']
+               'snitch', 'copo', 'amortentia']
 $$;
 
-create or replace function baile_norm(t text) returns text
+create or replace function lech_norm(t text) returns text
 language sql immutable as $$
   select translate(lower(regexp_replace(trim(coalesce(t, '')), '\s+', ' ', 'g')), 'áéíóúüñàèìòùâêîôû', 'aeiouunaeiouaeiou')
 $$;
 
-create or replace function baile_compat(s1 text, v1 text, s2 text, v2 text) returns boolean
-language sql immutable as $$
-  select (v1 = 'cualquiera' or (v1 = 'chicas' and s2 = 'chica') or (v1 = 'chicos' and s2 = 'chico'))
-     and (v2 = 'cualquiera' or (v2 = 'chicas' and s1 = 'chica') or (v2 = 'chicos' and s1 = 'chico'))
-$$;
+-- "Hoy" siempre es el día de Argentina
+create or replace function lech_hoy() returns date
+language sql stable as $$ select (now() at time zone 'America/Argentina/Buenos_Aires')::date $$;
 
--- 🎓 Profesores con profesores, alumnos con alumnos
-create or replace function baile_mismo_grupo(x bigint, y bigint) returns boolean
-language sql stable set search_path = public as $$
-  select (select casa = 'Profesorado' from baile_personas where id = x) = (select casa = 'Profesorado' from baile_personas where id = y)
-$$;
-
--- ¿Pueden verse e invitarse? (los dos buscan pareja, mismo grupo, se sienten a gusto y nadie vetó al otro)
-create or replace function baile_compatibles(x bigint, y bigint) returns boolean
-language sql stable set search_path = public as $$
-  select exists (
-    select 1 from baile_personas p, baile_personas q
-    where p.id = x and q.id = y and p.id <> q.id and p.estado = 'busca' and q.estado = 'busca'
-      and (p.casa = 'Profesorado') = (q.casa = 'Profesorado')
-      and baile_compat(p.soy, p.voy_con, q.soy, q.voy_con)
-      and not exists (select 1 from baile_vetos v
-                      where (v.persona_id = x and v.vetado_id = y) or (v.persona_id = y and v.vetado_id = x)))
-$$;
-
-create or replace function baile_abiertas() returns boolean
-language sql stable set search_path = public as $$
-  select baile_cfg('sombrero') = 'si' and now() <= baile_cfg('cierre')::timestamptz
-$$;
-
-create or replace function baile_publico(pid bigint) returns jsonb
-language sql stable set search_path = public as $$
-  select jsonb_build_object('id', p.id, 'nombre', p.nombre, 'casa', p.casa, 'frase', p.frase,
-    'intereses', to_jsonb(p.intereses), 'fotos_ver', p.fotos_ver, 'plan', p.plan,
-    'fotos_n', (select count(*) from baile_fotos f where f.persona_id = p.id))
-  from baile_personas p where p.id = pid
-$$;
-
-create or replace function baile_comunes(x bigint, y bigint) returns text[]
-language sql stable set search_path = public as $$
-  select coalesce(array_agg(i order by i), '{}')
-  from unnest((select intereses from baile_personas where id = x)) i
-  where i = any ((select intereses from baile_personas where id = y)::text[])
-$$;
-
--- Regalo propio: valida y guarda la foto; devuelve su id (o null si es un regalo de la lista).
-create or replace function baile_foto_regalo(me bigint, p jsonb) returns bigint
-language plpgsql set search_path = public as $$
-declare fid bigint;
-begin
-  if not (p->>'regalo' = any (baile_regalos())) then raise exception 'Elige un regalo'; end if;
-  if p->>'regalo' <> 'propio' then return null; end if;
-  if length(trim(coalesce(p->>'titulo', ''))) < 2 then raise exception 'Escribe qué es tu regalo'; end if;
-  if coalesce(p->>'foto', '') !~ '^data:image/(jpeg|png|webp);base64,' or length(p->>'foto') > 600000 then
-    raise exception 'Sube una foto de tu regalo';
-  end if;
-  insert into baile_regalo_fotos (de, datos) values (me, p->>'foto') returning id into fid;
-  return fid;
-end $$;
-
--- 🎵 Canción (opcional) que acompaña al regalo: solo enlaces de YouTube o Spotify ya convertidos por la página
-create or replace function baile_musica(p jsonb) returns text
+-- 🎵 Canción (opcional): solo enlaces de YouTube o Spotify ya convertidos por la página
+create or replace function lech_musica(v text) returns text
 language plpgsql immutable as $$
-declare v text := nullif(trim(coalesce(p->>'musica', '')), '');
 begin
+  v := nullif(trim(coalesce(v, '')), '');
   if v is null then return null; end if;
   if v !~ '^(yt:[A-Za-z0-9_-]{11}(:[0-9]{1,5})?|sp:(track|album|playlist):[A-Za-z0-9]{22})$' then
     raise exception 'Ese enlace de canción no es válido: pega uno de YouTube o de Spotify';
   end if;
   return v;
 end $$;
-create or replace function baile_letra(p jsonb) returns text
-language sql immutable as $$
-  select case when nullif(trim(coalesce(p->>'musica', '')), '') is null then null
-              else nullif(left(trim(coalesce(p->>'letra', '')), 300), '') end
-$$;
 
--- Invitaciones sin respuesta a tiempo → caducan
-create or replace function baile_caducar() returns void
-language sql set search_path = public as $$
-  update baile_invitaciones set estado = 'caducada', cerrada = now()
-  where estado = 'pendiente' and creada < now() - make_interval(hours => baile_cfg('horas')::int)
-$$;
-
--- Cancela las invitaciones pendientes de una persona (enviadas y recibidas)
-create or replace function baile_cancelar_invitaciones(pid bigint) returns void
-language sql set search_path = public as $$
-  update baile_invitaciones set estado = 'cancelada', cerrada = now(),
-         visto_de = visto_de or de = pid, visto_para = visto_para or para = pid
-  where estado = 'pendiente' and (de = pid or para = pid)
-$$;
-
--- Cancela las invitaciones de alguien que ya no son posibles (cambió con quién quiere ir, vetó, etc.)
-create or replace function baile_limpiar_invitaciones(pid bigint) returns void
-language sql set search_path = public as $$
-  update baile_invitaciones set estado = 'cancelada', cerrada = now(),
-         visto_de = visto_de or de = pid, visto_para = visto_para or para = pid
-  where estado = 'pendiente' and (de = pid or para = pid) and not baile_compatibles(de, para)
-$$;
-
--- Forma una pareja y cancela todo lo pendiente de esas dos personas.
-create or replace function baile_formar_pareja(x bigint, y bigint, origen text) returns void
-language plpgsql set search_path = public as $$
+-- Recorte de una foto: zoom (z), centro (cx, cy) y forma de la foto (r = ancho / alto)
+create or replace function lech_recorte(j jsonb) returns jsonb
+language plpgsql immutable as $$
+declare z numeric; cx numeric; cy numeric; r numeric;
 begin
-  if exists (select 1 from baile_parejas where a in (x, y) or b in (x, y)) then
-    raise exception 'Una de esas personas ya tiene pareja';
-  end if;
-  perform baile_cancelar_invitaciones(x);
-  perform baile_cancelar_invitaciones(y);
-  update baile_solicitudes set estado = 'cancelada', visto = true
-   where estado = 'pendiente' and (de in (x, y) or para in (x, y));
-  update baile_externas set estado = 'cancelada' where de in (x, y) and estado in ('pendiente', 'aceptada');
-  insert into baile_parejas (a, b, origen) values (least(x, y), greatest(x, y), origen);
-  update baile_personas set estado = 'pareja' where id in (x, y);
+  begin
+    z := coalesce((j->>'z')::numeric, 1); cx := coalesce((j->>'cx')::numeric, .5);
+    cy := coalesce((j->>'cy')::numeric, .5); r := coalesce((j->>'r')::numeric, 1);
+  exception when others then raise exception 'El recorte de la foto no es válido';
+  end;
+  return jsonb_build_object('z', round(least(greatest(z, 1), 6), 4), 'cx', round(least(greatest(cx, 0), 1), 4),
+                            'cy', round(least(greatest(cy, 0), 1), 4), 'r', round(least(greatest(r, .1), 10), 4));
 end $$;
 
--- 💌→🏰 La pareja de fuera crea su perfil: la invitación por link se convierte en una pareja de la página
-create or replace function baile_unir_externa(codigo_ text, me bigint) returns void
-language plpgsql set search_path = public as $$
-declare x baile_externas;
-begin
-  select * into x from baile_externas where codigo = codigo_ and estado in ('pendiente', 'aceptada');
-  if not found then raise exception 'Esa invitación ya no está disponible'; end if;
-  if exists (select 1 from baile_parejas where a = x.de or b = x.de) then raise exception 'Quien te invitó ya tiene otra pareja'; end if;
-  update baile_externas set estado = 'unida', respondida = coalesce(respondida, now()), visto = true where id = x.id;
-  perform baile_formar_pareja(x.de, me, 'invitacion');
-  insert into baile_lechuzas (de, para, regalo, nota, foto, titulo, musica, letra)       -- el regalo de la invitación llega a su buzón
-  values (x.de, me, x.regalo, x.nota, x.foto, x.titulo, x.musica, x.letra);
-end $$;
+create or replace function lech_foto_valida(v text, maximo int) returns boolean
+language sql immutable as $$ select coalesce(v, '') ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$' and length(v) <= maximo $$;
 
--- Aceptar una invitación (con regalo y carta de vuelta)
-create or replace function baile_aceptar(iid bigint, p jsonb) returns void
-language plpgsql set search_path = public as $$
-declare
-  inv baile_invitaciones;
-  fid bigint;
-begin
-  select * into inv from baile_invitaciones where id = iid and estado = 'pendiente';
-  if not found then raise exception 'Esa invitación ya no está activa'; end if;
-  fid := baile_foto_regalo(inv.para, p);
-  update baile_invitaciones set estado = 'aceptada', cerrada = now(), visto_de = true, visto_para = true,
-    regalo_resp = p->>'regalo', nota_resp = left(trim(coalesce(p->>'nota', '')), 500), foto_resp = fid,
-    titulo_resp = case when fid is not null then left(trim(p->>'titulo'), 40) end,
-    musica_resp = baile_musica(p), letra_resp = baile_letra(p),
-    revela_resp = coalesce((p->>'revela')::boolean, false)
-                  and exists (select 1 from baile_secretos where de = inv.para and para = inv.de and anonimo)
-  where id = iid;
-  select * into inv from baile_invitaciones where id = iid;
-  perform baile_formar_pareja(inv.de, inv.para, 'invitacion');
-  insert into baile_lechuzas (de, para, regalo, nota, foto, titulo, musica, letra)
-  values (inv.de, inv.para, inv.regalo, inv.nota, inv.foto, inv.titulo, inv.musica, inv.letra),
-         (inv.para, inv.de, inv.regalo_resp, coalesce(inv.nota_resp, ''), inv.foto_resp, inv.titulo_resp, inv.musica_resp, inv.letra_resp);
-end $$;
-
--- Las personas que puede ver alguien que busca pareja, de más a menos cosas en común
-create or replace function baile_perfiles(me bigint) returns jsonb
+-- ¿"quien" bloqueó a "a"?
+create or replace function lech_bloqueo(quien bigint, a bigint) returns boolean
 language sql stable set search_path = public as $$
-  select coalesce(jsonb_agg(s.o order by s.n desc, s.nombre), '[]')
-  from (
-    select baile_publico(y.id) || jsonb_build_object(
-        'comunes', to_jsonb(c.comunes), 'n', cardinality(c.comunes),
-        'es_mi_crush', coalesce(x.crush = y.id, false),
-        'me_invito', exists (select 1 from baile_invitaciones i where i.de = y.id and i.para = me and i.estado = 'pendiente'),
-        'le_invite', exists (select 1 from baile_invitaciones i where i.de = me and i.para = y.id and i.estado = 'pendiente'),
-        'me_rechazo', exists (select 1 from baile_invitaciones i where i.de = me and i.para = y.id and i.estado = 'rechazada'),
-        'le_mande_secretos', exists (select 1 from baile_secretos z where z.de = me and z.para = y.id and z.anonimo),
-        'mi_voto', (select gusta from baile_votos v where v.de = me and v.para = y.id),
-        'match', exists (select 1 from baile_matches m where m.a = least(me, y.id) and m.b = greatest(me, y.id))) as o,
-      cardinality(c.comunes) as n, y.nombre
-    from baile_personas x
-    join baile_personas y on baile_compatibles(x.id, y.id)
-    cross join lateral (select baile_comunes(x.id, y.id) as comunes) c
-    where x.id = me
-      and (cardinality(c.comunes) >= baile_cfg('minimo')::int
-           or exists (select 1 from baile_invitaciones i where i.de = y.id and i.para = me and i.estado = 'pendiente'))
-  ) s
+  select exists (select 1 from lech_bloqueos where lech_bloqueos.quien = $1 and bloqueado = $2)
 $$;
 
--- Todo lo que ve una persona en su pantalla.
-create or replace function baile_estado(me bigint) returns jsonb
+-- Lo básico de una persona (para listas, cartas y avatares)
+create or replace function lech_mini(pid bigint) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object('id', id, 'nombre', nombre, 'casa', casa, 'estado', estado, 'mini', mini)
+  from lech_personas where id = pid
+$$;
+
+-- Resumen de reacciones de una carta: los emojis más usados, cuántas hay y la mía
+create or replace function lech_reac(cid bigint, me bigint) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'top', coalesce((select jsonb_agg(emoji order by n desc, primera) from
+                      (select emoji, count(*) n, min(creada) primera from lech_reacciones where carta_id = cid
+                       group by emoji order by n desc, primera limit 3) t), '[]'),
+    'n', (select count(*) from lech_reacciones where carta_id = cid),
+    'mia', (select emoji from lech_reacciones where carta_id = cid and persona_id = me))
+$$;
+
+-- Una carta como la ve "me" (si es anónima, nunca dice quién la mandó, ni siquiera su lechuza)
+create or replace function lech_carta(c lech_cartas, me bigint) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object('tipo', 'carta', 'id', c.id, 'papel', c.papel, 'anonimo', c.anonimo,
+    'creada', c.creada, 'abierta', c.abierta,
+    'de', case when c.anonimo then null else lech_mini(c.de) end,
+    'lechuza', case when c.anonimo then null else (select jsonb_build_object('nombre', lechuza_nombre, 'color', lechuza_color)
+                                                  from lech_personas where id = c.de) end,
+    'nota', case when c.abierta is not null then c.nota end,
+    'regalo', case when c.abierta is not null then c.regalo end,
+    'musica', case when c.abierta is not null then c.musica end,
+    'reac', case when c.abierta is not null then lech_reac(c.id, me) end,
+    'puedo_reaccionar', c.abierta is not null and not lech_bloqueo(c.para, me))
+$$;
+
+-- Todo lo que la página necesita saber de mí
+create or replace function lech_estado(me bigint) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'yo', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'casa', p.casa, 'rolear', p.rolear, 'frase', p.frase,
+            'estado', p.estado, 'gustos', to_jsonb(p.gustos), 'mini', p.mini, 'buzon_publico', p.buzon_publico,
+            'lechuza', jsonb_build_object('nombre', p.lechuza_nombre, 'color', p.lechuza_color),
+            'especial', case when p.especial is not null then lech_mini(p.especial) end),
+    'sin_abrir', (select count(*) from lech_cartas where para = me and abierta is null)
+               + (select count(*) from lech_especiales where para = me and estado = 'pendiente' and abierta is null)
+               + (select count(*) from lech_finites where para = me and estado = 'pendiente' and abierta is null),
+    -- el buzón: lechuzas + solicitudes de persona especial + Finite Incantatem que esperan respuesta
+    'buzon', coalesce((select jsonb_agg(x order by (x->>'abierta') is not null, (x->>'creada')::timestamptz desc) from (
+        select lech_carta(c, me) x from lech_cartas c where c.para = me
+        union all
+        select jsonb_build_object('tipo', 'especial', 'id', e.id, 'de', lech_mini(e.de), 'nota', case when e.abierta is not null then e.nota end,
+                                  'creada', e.creada, 'abierta', e.abierta)
+          from lech_especiales e where e.para = me and e.estado = 'pendiente'
+        union all
+        select jsonb_build_object('tipo', 'finite', 'id', f.id, 'de', lech_mini(f.de), 'motivo', case when f.abierta is not null then f.motivo end,
+                                  'creada', f.creada, 'abierta', f.abierta)
+          from lech_finites f where f.para = me and f.estado = 'pendiente') b), '[]'),
+    -- lo que pedí yo y todavía no me contestaron
+    'pedido_especial', (select jsonb_build_object('id', e.id, 'para', lech_mini(e.para)) from lech_especiales e
+                         where e.de = me and e.estado = 'pendiente' limit 1),
+    'pedido_finite', (select jsonb_build_object('id', f.id, 'para', lech_mini(f.para)) from lech_finites f
+                       where f.de = me and f.estado = 'pendiente' limit 1),
+    -- respuestas que todavía no vi
+    'avisos', coalesce((select jsonb_agg(a order by (a->>'cuando')::timestamptz) from (
+        select jsonb_build_object('tipo', 'especial_' || e.estado, 'id', e.id, 'otro', lech_mini(e.para), 'cuando', e.cerrada) a
+          from lech_especiales e where e.de = me and not e.visto and e.estado in ('aceptada', 'rechazada')
+        union all
+        select jsonb_build_object('tipo', 'finite_' || f.estado, 'id', f.id, 'otro', lech_mini(f.para), 'cuando', f.cerrada)
+          from lech_finites f where f.de = me and not f.visto and f.estado in ('firmada', 'rechazada')) v), '[]'),
+    'bloqueados', coalesce((select jsonb_agg(lech_mini(b.bloqueado) order by b.creado) from lech_bloqueos b where b.quien = me), '[]'))
+  from lech_personas p where p.id = me
+$$;
+
+-- El buzón de alguien como lo ve "me" (sin cartas sin abrir; si es privado, sin cartas)
+create or replace function lech_buzon_de(pid bigint, me bigint) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'persona', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'casa', p.casa, 'rolear', p.rolear, 'frase', p.frase,
+               'estado', p.estado, 'gustos', to_jsonb(p.gustos), 'mini', p.mini,
+               'lechuza', jsonb_build_object('nombre', p.lechuza_nombre, 'color', p.lechuza_color),
+               'especial', case when p.especial is not null then lech_mini(p.especial) end),
+    'publico', p.buzon_publico,
+    'me_bloqueo', lech_bloqueo(p.id, me),
+    'lo_bloquee', lech_bloqueo(me, p.id),
+    'cartas', case when p.buzon_publico then coalesce((select jsonb_agg(lech_carta(c, me) order by c.abierta desc)
+                from lech_cartas c where c.para = p.id and c.abierta is not null), '[]') else '[]' end)
+  from lech_personas p where p.id = pid
+$$;
+
+-- Deja a dos personas como persona especial la una de la otra
+create or replace function lech_unir(x bigint, y bigint) returns void
 language plpgsql set search_path = public as $$
-declare
-  yo baile_personas;
-  par baile_parejas;
-  otro bigint;
-  j jsonb;
-  baile_t timestamptz := baile_cfg('baile')::timestamptz;
 begin
-  select * into yo from baile_personas where id = me;
-  j := jsonb_build_object(
-    'yo', baile_publico(me) || jsonb_build_object('soy', yo.soy, 'voy_con', yo.voy_con, 'estado', yo.estado),
-    'limite_regalos', 10,
-    'cfg', jsonb_build_object('abiertas', baile_abiertas(), 'sombrero', baile_cfg('sombrero'), 'cierre', baile_cfg('cierre')::timestamptz,
-      'baile', baile_t, 'horas', baile_cfg('horas')::int, 'minimo', baile_cfg('minimo')::int,
-      'nota_libre', baile_cfg('nota_libre') = 'si', 'ahora', now()),
-    'resumen', jsonb_build_object(
-      'parejas', (select count(*) from baile_parejas pa join baile_personas x on x.id = pa.a where x.casa <> 'Profesorado')
-               + (select count(*) from baile_externas e join baile_personas x on x.id = e.de where e.estado = 'aceptada' and x.casa <> 'Profesorado'),
-      'buscando', (select count(*) from baile_personas where estado = 'busca' and casa <> 'Profesorado')),
-    'vetos', coalesce((select jsonb_agg(vetado_id) from baile_vetos where persona_id = me), '[]'));
-
-  -- Pareja confirmada (y si era su admirador secreto y lo reveló)
-  select * into par from baile_parejas where a = me or b = me;
-  if found then
-    otro := case when par.a = me then par.b else par.a end;
-    j := j || jsonb_build_object('pareja', jsonb_build_object('id', par.id, 'origen', par.origen,
-      'persona', baile_publico(otro), 'comunes', to_jsonb(baile_comunes(me, otro)),
-      'nueva', not (case when par.a = me then par.visto_a else par.visto_b end),
-      'era_admirador', exists (select 1 from baile_invitaciones i where i.estado = 'aceptada'
-        and ((i.de = otro and i.para = me and i.revela) or (i.para = otro and i.de = me and i.revela_resp)))));
-  end if;
-
-  -- 💚 Matches con quien todavía busca (para invitarle) y matches nuevos sin ver
-  j := j || jsonb_build_object('matches', coalesce((select jsonb_agg(jsonb_build_object('id', m.id,
-      'persona', baile_publico(case when m.a = me then m.b else m.a end),
-      'comunes', to_jsonb(baile_comunes(me, case when m.a = me then m.b else m.a end)),
-      'nuevo', not (case when m.a = me then m.visto_a else m.visto_b end)) order by m.id desc)
-    from baile_matches m where (m.a = me or m.b = me) and baile_compatibles(m.a, m.b)), '[]'),
-    'likes_pendientes', (select count(*) from baile_votos v where v.de = me and v.gusta and baile_compatibles(me, v.para)
-      and not exists (select 1 from baile_matches m where m.a = least(me, v.para) and m.b = greatest(me, v.para))));
-
-  -- 💌 Pareja de fuera de la comunidad (la última invitación por link que no se canceló)
-  j := j || jsonb_build_object('externa', (select jsonb_build_object('id', x.id, 'codigo', x.codigo, 'nombre', x.nombre, 'regalo', x.regalo,
-      'nota', x.nota, 'titulo', x.titulo, 'foto', x.foto, 'musica', x.musica, 'letra', x.letra, 'estado', x.estado, 'respuesta', x.respuesta, 'visto', x.visto,
-      'creada', x.creada, 'respondida', x.respondida)
-    from baile_externas x where x.de = me and x.estado not in ('cancelada', 'unida') order by x.id desc limit 1));
-
-  -- ✂️ Hilo dorado: solicitud pendiente y resultados que aún no ha visto
-  j := j || jsonb_build_object(
-    'ruptura', (select jsonb_build_object('id', r.id, 'soy', case when r.de = me then 'de' else 'para' end,
-        'nombre', (select nombre from baile_personas where id = case when r.de = me then r.para else r.de end),
-        'motivo', r.motivo, 'firma_de', r.firma_de, 'creada', r.creada)
-      from baile_rupturas r where r.estado = 'pendiente' and (r.de = me or r.para = me) order by r.id desc limit 1),
-    'ruptura_aviso', (select jsonb_build_object('id', r.id, 'estado', r.estado, 'soy', case when r.de = me then 'de' else 'para' end,
-        'yo', yo.nombre, 'nombre', (select nombre from baile_personas where id = case when r.de = me then r.para else r.de end))
-      from baile_rupturas r where r.estado in ('cortada', 'rechazada')
-        and ((r.de = me and not r.visto_de) or (r.para = me and not r.visto_para)) order by r.id desc limit 1));
-
-  -- Invitaciones
-  j := j || jsonb_build_object(
-    'recibidas', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'persona', baile_publico(i.de),
-        'comunes', to_jsonb(baile_comunes(me, i.de)), 'regalo', i.regalo, 'nota', i.nota, 'titulo', i.titulo, 'foto', i.foto,
-        'musica', i.musica, 'letra', i.letra,
-        'revela', i.revela, 'le_mande_secretos', exists (select 1 from baile_secretos z where z.de = me and z.para = i.de and z.anonimo),
-        'vence', i.creada + make_interval(hours => baile_cfg('horas')::int)) order by i.id)
-      from baile_invitaciones i where i.para = me and i.estado = 'pendiente'), '[]'),
-    'enviada', (select jsonb_build_object('id', i.id, 'persona', baile_publico(i.para), 'regalo', i.regalo, 'nota', i.nota,
-        'titulo', i.titulo, 'foto', i.foto, 'musica', i.musica, 'letra', i.letra, 'revela', i.revela, 'vence', i.creada + make_interval(hours => baile_cfg('horas')::int))
-      from baile_invitaciones i where i.de = me and i.estado = 'pendiente' order by i.id desc limit 1));
-
-  -- Avisos que aún no ha visto
-  j := j || jsonb_build_object('avisos',
-    coalesce((select jsonb_agg(jsonb_build_object('tipo', 'inv_' || i.estado, 'rol', case when i.de = me then 'de' else 'para' end,
-        'id', i.id, 'nombre', (select nombre from baile_personas where id = case when i.de = me then i.para else i.de end)) order by i.id)
-      from baile_invitaciones i
-      where (i.de = me and not i.visto_de and i.estado in ('rechazada', 'caducada', 'cancelada'))
-         or (i.para = me and not i.visto_para and i.estado in ('caducada', 'cancelada'))), '[]')
-    || coalesce((select jsonb_agg(jsonb_build_object('tipo', 'solicitud_rechazada', 'id', s.id,
-        'nombre', (select nombre from baile_personas where id = s.para)))
-      from baile_solicitudes s where s.de = me and s.estado = 'rechazada' and not s.visto), '[]'));
-
-  -- "Ya tengo pareja": solicitudes
-  j := j || jsonb_build_object(
-    'solicitudes', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'persona', baile_publico(s.de)) order by s.id)
-                             from baile_solicitudes s where s.para = me and s.estado = 'pendiente'), '[]'),
-    'solicitud_enviada', (select jsonb_build_object('id', s.id, 'persona', baile_publico(s.para))
-                          from baile_solicitudes s where s.de = me and s.estado = 'pendiente' order by s.id desc limit 1));
-
-  -- Correo Lechuza
-  j := j || jsonb_build_object(
-    'lechuzas', coalesce((select jsonb_agg(jsonb_build_object('id', l.id,
-        'de', (select nombre from baile_personas where id = l.de),
-        'cerrada', l.sorpresa and now() < baile_t,
-        'regalo', case when l.sorpresa and now() < baile_t then null else l.regalo end,
-        'nota',   case when l.sorpresa and now() < baile_t then null else l.nota end,
-        'titulo', case when l.sorpresa and now() < baile_t then null else l.titulo end,
-        'foto',   case when l.sorpresa and now() < baile_t then null else l.foto end,
-        'musica', case when l.sorpresa and now() < baile_t then null else l.musica end,
-        'letra',  case when l.sorpresa and now() < baile_t then null else l.letra end,
-        'sorpresa', l.sorpresa, 'leida', l.leida, 'creada', l.creada) order by l.id desc)
-      from baile_lechuzas l where l.para = me), '[]'),
-    'enviadas', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'para', (select nombre from baile_personas where id = l.para),
-        'regalo', l.regalo, 'nota', l.nota, 'titulo', l.titulo, 'foto', l.foto, 'musica', l.musica, 'letra', l.letra, 'sorpresa', l.sorpresa, 'creada', l.creada) order by l.id desc)
-      from baile_lechuzas l where l.de = me), '[]'));
-
-  -- Admirador secreto: lo que recibo (sin decir de quién) y mi crush
-  j := j || jsonb_build_object(
-    'secretos', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'regalo', x.regalo, 'nota', x.nota,
-        'titulo', x.titulo, 'foto', x.foto, 'musica', x.musica, 'letra', x.letra, 'leida', x.leida, 'creada', x.creada, 'anonimo', x.anonimo,
-        'de', case when x.anonimo then null else (select nombre from baile_personas where id = x.de) end) order by x.id desc)
-      from baile_secretos x where x.para = me
-        and not exists (select 1 from baile_bloqueos k where k.para = me and k.de = x.de)), '[]'),
-    'secretos_hoy', (select count(*) from baile_secretos where de = me and creada > now() - interval '1 day'),
-    'regalos_enviados', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'regalo', x.regalo, 'nota', x.nota,
-        'titulo', x.titulo, 'foto', x.foto, 'musica', x.musica, 'letra', x.letra, 'leida', x.leida, 'creada', x.creada, 'anonimo', x.anonimo,
-        'para', (select nombre from baile_personas where id = x.para),
-        'bloqueado', exists (select 1 from baile_bloqueos k where k.para = x.para and k.de = me)) order by x.id desc)
-      from baile_secretos x where x.de = me), '[]'));
-  if yo.crush is not null then
-    j := j || jsonb_build_object('crush', (select jsonb_build_object('id', c.id, 'nombre', c.nombre, 'casa', c.casa,
-        'tiene_pareja', c.estado = 'pareja',
-        'bloqueado', exists (select 1 from baile_bloqueos k where k.para = c.id and k.de = me),
-        'enviados', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'regalo', x.regalo, 'nota', x.nota,
-            'titulo', x.titulo, 'foto', x.foto, 'leida', x.leida, 'creada', x.creada) order by x.id desc)
-          from baile_secretos x where x.de = me and x.para = c.id), '[]'))
-      from baile_personas c where c.id = yo.crush));
-  end if;
-  return j;
+  update lech_personas set especial = case when id = x then y else x end where id in (x, y);
+  update lech_especiales set estado = 'cancelada', cerrada = now(), visto = true
+   where estado = 'pendiente' and (de in (x, y) or para in (x, y));
 end $$;
 
--- ---------------------------------------------------------------- La única puerta de entrada
-create or replace function baile(p jsonb) returns jsonb
+-- ---------------------------------------------------------------- La función que usa la página
+create or replace function lechuceria(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   accion text := p->>'accion';
   me bigint;
-  yo baile_personas;
-  inv baile_invitaciones;
-  s baile_solicitudes;
+  yo lech_personas;
   otro bigint;
   tok text;
   v text;
   i int;
-  fid bigint;
-  casas text[] := array['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff', 'Profesorado', 'Invitados'];
+  fila jsonb;
+  casas text[] := array['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff', 'Profesorado'];
+  papeles text[] := array['pergamino', 'rosa', 'lavanda', 'menta', 'celeste'];
+  colores text[] := array['nieve', 'canela', 'gris', 'noche', 'dorada', 'rosa'];
+  emojis text[] := array['❤️', '😂', '✨', '🥺', '🔥', '👏', '🦉'];
 begin
-  perform pg_advisory_xact_lock(20261205);   -- una petición a la vez: nadie se queda con la misma pareja dos veces
-  perform baile_caducar();
+  perform pg_advisory_xact_lock(424242);   -- una petición a la vez: así nadie queda con dos personas especiales
 
   -- ======== Sin cuenta
-  if accion = 'resumen' then
-    return jsonb_build_object(
-      'parejas', (select count(*) from baile_parejas pa join baile_personas x on x.id = pa.a where x.casa <> 'Profesorado')
-               + (select count(*) from baile_externas e join baile_personas x on x.id = e.de where e.estado = 'aceptada' and x.casa <> 'Profesorado'),
-      'buscando', (select count(*) from baile_personas where estado = 'busca' and casa <> 'Profesorado'),
-      'personas', (select count(*) from baile_personas where casa <> 'Profesorado'),
-      'cierre', baile_cfg('cierre')::timestamptz, 'baile', baile_cfg('baile')::timestamptz);
-  end if;
-
-  if accion = 'externa_ver' then            -- lo que ve la pareja de fuera al abrir su link
-    return (select jsonb_build_object('nombre', x.nombre, 'de', d.nombre, 'casa', d.casa, 'regalo', x.regalo, 'nota', x.nota,
-        'titulo', x.titulo, 'musica', x.musica, 'letra', x.letra, 'foto_regalo', (select datos from baile_regalo_fotos where id = x.foto),
-        'foto', (select datos from baile_fotos where persona_id = d.id order by orden limit 1),
-        'estado', x.estado, 'respuesta', x.respuesta, 'baile', baile_cfg('baile')::timestamptz)
-      from baile_externas x join baile_personas d on d.id = x.de where x.codigo = p->>'codigo');
-  end if;
-
-  if accion = 'externa_responder' then      -- la pareja de fuera responde (una sola vez)
-    if not exists (select 1 from baile_externas where codigo = p->>'codigo' and estado = 'pendiente') then
-      raise exception 'Esta invitación ya fue respondida o ya no está disponible';
-    end if;
-    update baile_externas set estado = case when (p->>'acepta')::boolean then 'aceptada' else 'rechazada' end,
-           respuesta = left(trim(coalesce(p->>'respuesta', '')), 300), respondida = now(), visto = false
-     where codigo = p->>'codigo' and estado = 'pendiente' returning de into me;
-    if (p->>'acepta')::boolean then
-      if exists (select 1 from baile_parejas where a = me or b = me) then
-        update baile_externas set estado = 'cancelada' where codigo = p->>'codigo';
-        raise exception 'Esta invitación ya no está disponible';
-      end if;
-      perform baile_cancelar_invitaciones(me);
-      update baile_solicitudes set estado = 'cancelada', visto = true where estado = 'pendiente' and (de = me or para = me);
-      update baile_personas set estado = 'pareja' where id = me;
-    end if;
-    return jsonb_build_object('ok', true);
-  end if;
-
-  if accion = 'nombres_libres' then        -- para elegir pareja al registrarse (solo de su mismo grupo)
-    return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nombre', nombre, 'casa', casa) order by nombre)
-                     from baile_personas where estado <> 'pareja'
-                       and (casa = 'Profesorado') = (coalesce(p->>'casa', '') = 'Profesorado')), '[]');
-  end if;
-
   if accion = 'registrar' then
     v := trim(regexp_replace(coalesce(p->>'nombre', ''), '\s+', ' ', 'g'));
-    if length(v) < 2 or length(v) > 30 then raise exception 'Tu nombre debe tener entre 2 y 30 letras'; end if;
-    if exists (select 1 from baile_personas where nombre_norm = baile_norm(v)) then
-      raise exception 'Ya hay alguien registrado con ese nombre. Si eres tú, entra con tu PIN.';
+    if length(v) < 2 or length(v) > 40 then raise exception 'Tu nombre debe tener entre 2 y 40 letras'; end if;
+    if exists (select 1 from lech_personas where nombre_norm = lech_norm(v)) then
+      raise exception 'Ya hay alguien con ese nombre. Si eres tú, entra con tu PIN.';
     end if;
     if coalesce(p->>'pin', '') !~ '^[0-9]{4}$' then raise exception 'El PIN son 4 números'; end if;
-    if not (p->>'casa' = any (casas)) then raise exception 'Elige tu casa'; end if;
-    if coalesce(p->>'soy', '') not in ('chica', 'chico', 'otro') then raise exception 'Dinos cómo te identificas'; end if;
-    if coalesce(p->>'voy_con', '') not in ('chicas', 'chicos', 'cualquiera') then raise exception 'Dinos con quién te gustaría ir'; end if;
-    if coalesce(p->>'estado', '') not in ('busca', 'tiene') then raise exception 'Dinos si ya tienes pareja'; end if;
-    if coalesce(p->>'plan', 'igual') not in ('romantico', 'amistad', 'igual') then raise exception 'Opción no válida'; end if;
-    if p->>'estado' = 'busca' and jsonb_array_length(coalesce(p->'fotos', '[]')) = 0 then
-      raise exception 'Sube al menos una foto para que puedan conocerte';
+    if not (coalesce(p->>'casa', '') = any (casas)) then raise exception 'Elige tu casa'; end if;
+    if jsonb_typeof(p->'rolear') is distinct from 'boolean' then raise exception 'Dinos si te gusta rolear'; end if;
+    if jsonb_array_length(coalesce(p->'fotos', '[]')) = 0 or not lech_foto_valida(p->'fotos'->0->>'datos', 900000) then
+      raise exception 'Sube tu foto de perfil';
     end if;
-    insert into baile_personas (nombre, nombre_norm, pin_hash, casa, soy, voy_con, plan, frase, intereses, estado)
-    values (v, baile_norm(v), extensions.crypt(p->>'pin', extensions.gen_salt('bf')), p->>'casa', p->>'soy', p->>'voy_con',
-            coalesce(nullif(p->>'plan', ''), 'igual'),
+    if not lech_foto_valida(p->>'mini', 80000) then raise exception 'Sube tu foto de perfil'; end if;
+    insert into lech_personas (nombre, nombre_norm, pin_hash, casa, rolear, frase, gustos, mini)
+    values (v, lech_norm(v), extensions.crypt(p->>'pin', extensions.gen_salt('bf')), p->>'casa', (p->>'rolear')::boolean,
             left(trim(coalesce(p->>'frase', '')), 120),
-            coalesce((select array_agg(distinct left(x, 60)) from jsonb_array_elements_text(coalesce(p->'intereses', '[]')) x
-                      where length(x) between 3 and 60), '{}'),
-            p->>'estado')
+            coalesce((select array_agg(distinct left(trim(x), 40)) from jsonb_array_elements_text(coalesce(p->'gustos', '[]')) x
+                      where length(trim(x)) between 2 and 40), '{}'),
+            p->>'mini')
     returning id into me;
     i := 0;
-    for v in select jsonb_array_elements_text(coalesce(p->'fotos', '[]')) loop
-      exit when i >= 3;
-      if v !~ '^data:image/(jpeg|png|webp);base64,' or length(v) > 600000 then raise exception 'Una de las fotos no es válida'; end if;
-      insert into baile_fotos (persona_id, orden, datos) values (me, i, v);
+    for fila in select jsonb_array_elements(p->'fotos') loop
+      exit when i > 2;
+      if not lech_foto_valida(fila->>'datos', 900000) then raise exception 'Una de las fotos no es válida'; end if;
+      insert into lech_fotos (persona_id, orden, datos, recorte, texto)
+      values (me, i, fila->>'datos', lech_recorte(fila->'recorte'), left(trim(coalesce(fila->>'texto', '')), 30));
       i := i + 1;
     end loop;
-    update baile_personas set fotos_ver = 1 where id = me;
     tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
-    insert into baile_sesiones (token, persona_id) values (tok, me);
-    if nullif(p->>'externa', '') is not null then   -- viene del link de su pareja: quedan como pareja de la página
-      perform baile_unir_externa(p->>'externa', me);
-    elsif p->>'estado' = 'tiene' and nullif(p->>'pareja_id', '') is not null then
-      perform baile(jsonb_build_object('accion', 'pedir_pareja', 'token', tok, 'para', p->'pareja_id'));
-    end if;
-    return jsonb_build_object('token', tok, 'estado', baile_estado(me));
+    insert into lech_sesiones (token, persona_id) values (tok, me);
+    return jsonb_build_object('token', tok, 'estado', lech_estado(me));
   end if;
 
   if accion = 'entrar' then
-    select * into yo from baile_personas where nombre_norm = baile_norm(p->>'nombre');
+    select * into yo from lech_personas where nombre_norm = lech_norm(p->>'nombre');
     if not found then raise exception 'No encontramos ese nombre. ¿Ya creaste tu perfil?'; end if;
     if yo.bloqueo is not null and yo.bloqueo > now() then
-      raise exception 'Demasiados intentos. Espera unos minutos o pide al organizador que te cambie el PIN.';
+      raise exception 'Demasiados intentos. Espera unos minutos o pídele al admin que te cambie el PIN.';
     end if;
     if yo.pin_hash <> extensions.crypt(coalesce(p->>'pin', ''), yo.pin_hash) then
       -- (se devuelve el error en vez de lanzarlo para que el contador de fallos se guarde)
-      update baile_personas set fallos = case when fallos + 1 >= 5 then 0 else fallos + 1 end,
+      update lech_personas set fallos = case when fallos + 1 >= 5 then 0 else fallos + 1 end,
              bloqueo = case when fallos + 1 >= 5 then now() + interval '15 minutes' else bloqueo end
        where id = yo.id;
       return jsonb_build_object('error', 'PIN incorrecto');
     end if;
-    update baile_personas set fallos = 0, bloqueo = null where id = yo.id;
+    update lech_personas set fallos = 0, bloqueo = null where id = yo.id;
     tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
-    insert into baile_sesiones (token, persona_id) values (tok, yo.id);
-    return jsonb_build_object('token', tok, 'estado', baile_estado(yo.id));
+    insert into lech_sesiones (token, persona_id) values (tok, yo.id);
+    return jsonb_build_object('token', tok, 'estado', lech_estado(yo.id));
   end if;
 
   -- ======== Administración (con clave)
   if accion like 'admin_%' then
-    if (select valor from baile_config where clave = 'admin') <> extensions.crypt(coalesce(p->>'clave', ''), (select valor from baile_config where clave = 'admin')) then
+    if (select valor from lech_config where clave = 'admin') <> extensions.crypt(coalesce(p->>'clave', ''), (select valor from lech_config where clave = 'admin')) then
       perform pg_sleep(1);
       raise exception 'Clave de administración incorrecta';
     end if;
-    if accion = 'admin_sombrero' then
-      update baile_config set valor = case when (p->>'abierto')::boolean then 'si' else 'no' end where clave = 'sombrero';
-    elsif accion = 'admin_minimo' then
-      if coalesce(p->>'minimo', '') !~ '^[0-9]$' then raise exception 'Elige un número del 0 al 9'; end if;
-      update baile_config set valor = p->>'minimo' where clave = 'minimo';
-    elsif accion = 'admin_emparejar' then
-      if (p->>'a')::bigint = (p->>'b')::bigint then raise exception 'Elige dos personas distintas'; end if;
-      perform baile_formar_pareja((p->>'a')::bigint, (p->>'b')::bigint, 'admin');
-    elsif accion = 'admin_deshacer' then
-      update baile_rupturas set estado = 'cancelada', cerrada = now()
-       where estado = 'pendiente' and (de in (select a from baile_parejas where id = (p->>'pareja')::bigint union select b from baile_parejas where id = (p->>'pareja')::bigint)
-                                    or para in (select a from baile_parejas where id = (p->>'pareja')::bigint union select b from baile_parejas where id = (p->>'pareja')::bigint));
-      update baile_personas set estado = 'busca'
-       where id in (select a from baile_parejas where id = (p->>'pareja')::bigint
-                    union select b from baile_parejas where id = (p->>'pareja')::bigint);
-      delete from baile_parejas where id = (p->>'pareja')::bigint;
-    elsif accion = 'admin_deshacer_externa' then
-      update baile_personas set estado = 'busca'
-       where id = (select de from baile_externas where id = (p->>'id')::bigint)
-         and not exists (select 1 from baile_parejas where a = baile_personas.id or b = baile_personas.id);
-      update baile_externas set estado = 'cancelada' where id = (p->>'id')::bigint;
-    elsif accion = 'admin_borrar' then
-      delete from baile_personas where id = (p->>'persona')::bigint;
-    elsif accion = 'admin_pin' then
+    if accion = 'admin_pin' then
       if coalesce(p->>'pin', '') !~ '^[0-9]{4}$' then raise exception 'El PIN son 4 números'; end if;
-      update baile_personas set pin_hash = extensions.crypt(p->>'pin', extensions.gen_salt('bf')), fallos = 0, bloqueo = null
+      update lech_personas set pin_hash = extensions.crypt(p->>'pin', extensions.gen_salt('bf')), fallos = 0, bloqueo = null
        where id = (p->>'persona')::bigint;
-      delete from baile_sesiones where persona_id = (p->>'persona')::bigint;
+      delete from lech_sesiones where persona_id = (p->>'persona')::bigint;
+    elsif accion = 'admin_borrar' then
+      delete from lech_personas where id = (p->>'persona')::bigint;
     elsif accion <> 'admin_panel' then
       raise exception 'Acción desconocida';
     end if;
     return jsonb_build_object(
-      'sombrero', baile_cfg('sombrero'), 'cierre', baile_cfg('cierre')::timestamptz, 'horas', baile_cfg('horas')::int,
-      'minimo', baile_cfg('minimo')::int,
-      'personas', coalesce((select jsonb_agg(jsonb_build_object(
-          'id', x.id, 'nombre', x.nombre, 'casa', x.casa, 'soy', x.soy, 'voy_con', x.voy_con, 'estado', x.estado,
-          'intereses', cardinality(x.intereses), 'fotos', (select count(*) from baile_fotos f where f.persona_id = x.id),
-          'creado', x.creado,
-          'invito_a', (select y.nombre from baile_invitaciones i2 join baile_personas y on y.id = i2.para
-                       where i2.de = x.id and i2.estado = 'pendiente' limit 1),
-          'invitaciones', (select count(*) from baile_invitaciones i3 where i3.para = x.id and i3.estado = 'pendiente'),
-          'rechazos', (select count(*) from baile_invitaciones i4 where i4.de = x.id and i4.estado = 'rechazada')
-        ) order by x.nombre) from baile_personas x), '[]'),
-      'parejas', coalesce((select jsonb_agg(jsonb_build_object('id', pa.id, 'origen', pa.origen, 'creada', pa.creada,
-          'a', (select nombre from baile_personas where id = pa.a), 'b', (select nombre from baile_personas where id = pa.b)
-        ) order by pa.id) from baile_parejas pa), '[]'),
-      'lechuzas', (select count(*) from baile_lechuzas),
-      'matches', (select count(*) from baile_matches),
-      'externas', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'de', d.nombre, 'nombre', e.nombre, 'estado', e.estado) order by e.id)
-        from baile_externas e join baile_personas d on d.id = e.de where e.estado <> 'cancelada'), '[]'),
-      'secretos', coalesce((select jsonb_agg(jsonb_build_object('de', d.nombre, 'para', t.nombre, 'n', g.n, 'anonimos', g.anon,
-          'bloqueado', exists (select 1 from baile_bloqueos k where k.para = g.para and k.de = g.de)) order by g.n desc)
-        from (select de, para, count(*) n, count(*) filter (where anonimo) anon from baile_secretos group by de, para) g
-        join baile_personas d on d.id = g.de join baile_personas t on t.id = g.para), '[]'));
+      'personas', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'casa', x.casa, 'creado', x.creado,
+          'mini', x.mini, 'especial', (select nombre from lech_personas where id = x.especial),
+          'recibidas', (select count(*) from lech_cartas where para = x.id),
+          'mandadas', (select count(*) from lech_cartas where de = x.id)) order by x.nombre) from lech_personas x), '[]'),
+      'cartas', (select count(*) from lech_cartas),
+      'hoy', (select count(*) from lech_cartas where (creada at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()));
   end if;
 
   -- ======== Con cuenta: a partir de aquí hace falta el token
-  select persona_id into me from baile_sesiones where token = p->>'token';
+  select persona_id into me from lech_sesiones where token = p->>'token';
   if me is null then return jsonb_build_object('error', 'sesion'); end if;
-  select * into yo from baile_personas where id = me;
+  select * into yo from lech_personas where id = me;
 
   if accion = 'estado' then
-    return baile_estado(me);
-
-  elsif accion = 'perfiles' then             -- quienes se pueden ver mutuamente, de más a menos cosas en común
-    if yo.estado <> 'busca' then return '[]'::jsonb; end if;
-    return baile_perfiles(me);
+    return lech_estado(me);
 
   elsif accion = 'salir' then
-    delete from baile_sesiones where token = p->>'token';
+    delete from lech_sesiones where token = p->>'token';
     return jsonb_build_object('ok', true);
 
-  elsif accion = 'fotos' then
+  elsif accion = 'personas' then              -- 🦉 Enviar: todo el castillo menos yo
+    return coalesce((select jsonb_agg(lech_mini(x.id) || jsonb_build_object('me_bloqueo', lech_bloqueo(x.id, me)) order by x.nombre_norm)
+                     from lech_personas x where x.id <> me), '[]');
+
+  elsif accion = 'fotos' then                 -- fotos completas de alguien (para las polaroids)
+    return coalesce((select jsonb_agg(jsonb_build_object('orden', orden, 'datos', datos, 'recorte', recorte, 'texto', texto) order by orden)
+                     from lech_fotos where persona_id = (p->>'persona')::bigint), '[]');
+
+  elsif accion = 'buzon_de' then              -- el buzón de alguien (o el mío, como lo ven los demás)
     otro := (p->>'persona')::bigint;
-    if otro <> me
-       and not baile_compatibles(me, otro)
-       and not exists (select 1 from baile_parejas where (a = me and b = otro) or (a = otro and b = me))
-       and not exists (select 1 from baile_invitaciones where (de = me and para = otro) or (de = otro and para = me))
-       and not exists (select 1 from baile_solicitudes where (de = me and para = otro) or (de = otro and para = me)) then
-      raise exception 'No puedes ver esas fotos';
+    if not exists (select 1 from lech_personas where id = otro) then raise exception 'Esa persona ya no está en La Lechucería'; end if;
+    return lech_buzon_de(otro, me);
+
+  elsif accion = 'correo' then                -- 📜 Correo del día: lo abierto hoy (hora Argentina) para los demás, de buzones públicos
+    return coalesce((select jsonb_agg(lech_carta(c, me) || jsonb_build_object('para', lech_mini(c.para)) order by c.abierta desc)
+                     from lech_cartas c join lech_personas d on d.id = c.para
+                     where c.para <> me and d.buzon_publico and c.abierta is not null
+                       and (c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()), '[]');
+
+  elsif accion = 'reacciones' then            -- quién reaccionó a una carta y con qué
+    return coalesce((select jsonb_agg(lech_mini(r.persona_id) || jsonb_build_object('emoji', r.emoji) order by r.creada)
+                     from lech_reacciones r where r.carta_id = (p->>'carta')::bigint), '[]');
+  end if;
+
+  -- (lo que sigue cambia algo y devuelve mi estado actualizado)
+  if accion = 'abrir' then                    -- abrir un sobre
+    if p->>'tipo' = 'carta' then
+      update lech_cartas set abierta = now() where id = (p->>'id')::bigint and para = me and abierta is null;
+    elsif p->>'tipo' = 'especial' then
+      update lech_especiales set abierta = now() where id = (p->>'id')::bigint and para = me and abierta is null;
+    elsif p->>'tipo' = 'finite' then
+      update lech_finites set abierta = now() where id = (p->>'id')::bigint and para = me and abierta is null;
     end if;
-    return coalesce((select jsonb_agg(datos order by orden) from baile_fotos where persona_id = otro), '[]');
 
-  elsif accion = 'foto_regalo' then
-    fid := (p->>'id')::bigint;
-    if not exists (select 1 from baile_lechuzas where foto = fid and (de = me or (para = me and not (sorpresa and now() < baile_cfg('baile')::timestamptz))))
-       and not exists (select 1 from baile_invitaciones where (foto = fid or foto_resp = fid) and (de = me or para = me))
-       and not exists (select 1 from baile_secretos where foto = fid and (de = me or para = me))
-       and not exists (select 1 from baile_externas where foto = fid and de = me) then
-      raise exception 'No puedes ver esa foto';
-    end if;
-    return to_jsonb((select datos from baile_regalo_fotos where id = fid));
+  elsif accion = 'perfil' then                -- ✏️ Editar perfil
+    if not (coalesce(p->>'casa', '') = any (casas)) then raise exception 'Elige tu casa'; end if;
+    if jsonb_typeof(p->'rolear') is distinct from 'boolean' then raise exception 'Dinos si te gusta rolear'; end if;
+    update lech_personas set casa = p->>'casa', rolear = (p->>'rolear')::boolean,
+           frase = left(trim(coalesce(p->>'frase', '')), 120), estado = left(trim(coalesce(p->>'estado', '')), 30),
+           gustos = coalesce((select array_agg(distinct left(trim(x), 40)) from jsonb_array_elements_text(coalesce(p->'gustos', '[]')) x
+                              where length(trim(x)) between 2 and 40), '{}')
+     where id = me;
 
-  elsif accion = 'perfil' then
-    if p ? 'casa' and not (p->>'casa' = any (casas)) then raise exception 'Elige tu casa'; end if;
-    if p ? 'soy' and p->>'soy' not in ('chica', 'chico', 'otro') then raise exception 'Opción no válida'; end if;
-    if p ? 'voy_con' and p->>'voy_con' not in ('chicas', 'chicos', 'cualquiera') then raise exception 'Opción no válida'; end if;
-    if p ? 'plan' and p->>'plan' not in ('romantico', 'amistad', 'igual') then raise exception 'Opción no válida'; end if;
-    update baile_personas set
-      plan = coalesce(p->>'plan', plan),
-      casa = coalesce(p->>'casa', casa),
-      soy = coalesce(p->>'soy', soy),
-      voy_con = coalesce(p->>'voy_con', voy_con),
-      frase = coalesce(left(trim(p->>'frase'), 120), frase),
-      intereses = case when p ? 'intereses' then
-        coalesce((select array_agg(distinct left(x, 60)) from jsonb_array_elements_text(p->'intereses') x
-                  where length(x) between 3 and 60), '{}') else intereses end
-    where id = me;
-    if p ? 'fotos' then
-      if jsonb_array_length(p->'fotos') = 0 and yo.estado = 'busca' then
-        raise exception 'Necesitas al menos una foto mientras buscas pareja';
-      end if;
-      delete from baile_fotos where persona_id = me;
-      i := 0;
-      for v in select jsonb_array_elements_text(p->'fotos') loop
-        exit when i >= 3;
-        if v !~ '^data:image/(jpeg|png|webp);base64,' or length(v) > 600000 then raise exception 'Una de las fotos no es válida'; end if;
-        insert into baile_fotos (persona_id, orden, datos) values (me, i, v);
-        i := i + 1;
-      end loop;
-      update baile_personas set fotos_ver = fotos_ver + 1 where id = me;
-    end if;
-    perform baile_limpiar_invitaciones(me);
-
-  elsif accion = 'vetos' then
-    delete from baile_vetos where persona_id = me;
-    insert into baile_vetos (persona_id, vetado_id)
-    select me, x::bigint from jsonb_array_elements_text(coalesce(p->'ids', '[]')) x
-    where x::bigint <> me and exists (select 1 from baile_personas where id = x::bigint)
-    limit 3
-    on conflict do nothing;
-    perform baile_limpiar_invitaciones(me);
-
-  elsif accion = 'nombres' then              -- solo su mismo grupo (profesores o alumnos)
-    return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nombre', nombre, 'casa', casa, 'estado', estado) order by nombre)
-                     from baile_personas where id <> me and (casa = 'Profesorado') = (yo.casa = 'Profesorado')), '[]');
-
-  elsif accion = 'sala' then                 -- ☕ Sala de profesores: el chisme de los ALUMNOS (nada de otros profesores, sin fotos)
-    if yo.casa <> 'Profesorado' then raise exception 'Solo para profesores'; end if;
-    return jsonb_build_object(
-      'personas', coalesce((select jsonb_agg(jsonb_build_object('nombre', nombre, 'casa', casa, 'estado', estado) order by casa, nombre)
-                            from baile_personas where casa <> 'Profesorado'), '[]'),
-      'parejas', coalesce((select jsonb_agg(jsonb_build_object(
-          'a', x.nombre, 'casa_a', x.casa, 'b', y.nombre, 'casa_b', y.casa) order by pa.id desc)
-        from baile_parejas pa join baile_personas x on x.id = pa.a join baile_personas y on y.id = pa.b
-        where x.casa <> 'Profesorado' and y.casa <> 'Profesorado'), '[]')
-        || coalesce((select jsonb_agg(jsonb_build_object('a', d.nombre, 'casa_a', d.casa, 'b', e.nombre || ' (de fuera)', 'casa_b', '')
-             order by e.id desc) from baile_externas e join baile_personas d on d.id = e.de
-           where e.estado = 'aceptada' and d.casa <> 'Profesorado'), '[]'),
-      'invitaciones', (select count(*) from baile_invitaciones i join baile_personas x on x.id = i.de where x.casa <> 'Profesorado'),
-      'regalos', (select count(*) from baile_secretos z join baile_personas x on x.id = z.de where x.casa <> 'Profesorado')
-               + (select count(*) from baile_lechuzas l join baile_personas x on x.id = l.de where x.casa <> 'Profesorado'));
-
-  elsif accion = 'modo' then                 -- 'busca' (busco pareja) o 'tiene' (ya tengo con quién ir)
-    if yo.estado = 'pareja' then raise exception 'Ya tienes pareja confirmada'; end if;
-    if p->>'estado' = 'busca' then
-      if not exists (select 1 from baile_fotos where persona_id = me) then
-        raise exception 'Sube al menos una foto en tu perfil para que puedan conocerte';
-      end if;
-      update baile_solicitudes set estado = 'cancelada', visto = true where de = me and estado = 'pendiente';
-      update baile_personas set estado = 'busca' where id = me;
-    elsif p->>'estado' = 'tiene' then
-      perform baile_cancelar_invitaciones(me);
-      update baile_personas set estado = 'tiene' where id = me;
+  elsif accion = 'foto' then                  -- subir o reajustar una foto (0 = perfil)
+    i := (p->>'orden')::int;
+    if i is null or i not between 0 and 2 then raise exception 'Foto no válida'; end if;
+    if nullif(p->>'datos', '') is not null then
+      if not lech_foto_valida(p->>'datos', 900000) then raise exception 'Esa foto no es válida'; end if;
+      insert into lech_fotos (persona_id, orden, datos, recorte, texto)
+      values (me, i, p->>'datos', lech_recorte(p->'recorte'), left(trim(coalesce(p->>'texto', '')), 30))
+      on conflict (persona_id, orden) do update set datos = excluded.datos, recorte = excluded.recorte, texto = excluded.texto;
     else
-      raise exception 'Opción no válida';
+      update lech_fotos set recorte = lech_recorte(p->'recorte'), texto = left(trim(coalesce(p->>'texto', '')), 30)
+       where persona_id = me and orden = i;
+      if not found then raise exception 'Primero sube la foto'; end if;
+    end if;
+    if i = 0 then
+      if not lech_foto_valida(p->>'mini', 80000) then raise exception 'Esa foto no es válida'; end if;
+      update lech_personas set mini = p->>'mini' where id = me;
     end if;
 
-  elsif accion = 'pedir_pareja' then         -- "voy con esta persona": ella tiene que confirmarlo
+  elsif accion = 'foto_quitar' then           -- quitar una foto extra (la de perfil no se puede quitar)
+    if (p->>'orden')::int not in (1, 2) then raise exception 'La foto de perfil no se puede quitar, solo cambiar'; end if;
+    delete from lech_fotos where persona_id = me and orden = (p->>'orden')::int;
+    if (p->>'orden')::int = 1 then update lech_fotos set orden = 1 where persona_id = me and orden = 2; end if;
+
+  elsif accion = 'lechuza' then               -- 🦉 tu lechuza: nombre y color
+    v := trim(regexp_replace(coalesce(p->>'nombre', ''), '\s+', ' ', 'g'));
+    if length(v) < 2 or length(v) > 16 then raise exception 'El nombre de tu lechuza debe tener entre 2 y 16 letras'; end if;
+    if not (coalesce(p->>'color', '') = any (colores)) then raise exception 'Elige el color de tu lechuza'; end if;
+    update lech_personas set lechuza_nombre = v, lechuza_color = p->>'color' where id = me;
+
+  elsif accion = 'buzon_publico' then
+    update lech_personas set buzon_publico = coalesce((p->>'valor')::boolean, true) where id = me;
+
+  elsif accion = 'cambiar_pin' then
+    if yo.pin_hash <> extensions.crypt(coalesce(p->>'actual', ''), yo.pin_hash) then raise exception 'Tu PIN actual no es ese'; end if;
+    if coalesce(p->>'nuevo', '') !~ '^[0-9]{4}$' then raise exception 'El PIN nuevo son 4 números'; end if;
+    update lech_personas set pin_hash = extensions.crypt(p->>'nuevo', extensions.gen_salt('bf')) where id = me;
+
+  elsif accion = 'enviar' then                -- 🦉 mandar una lechuza
+    otro := nullif(p->>'para', '')::bigint;
+    if otro is null or otro = me or not exists (select 1 from lech_personas where id = otro) then raise exception 'Elige a quién le escribes'; end if;
+    if lech_bloqueo(otro, me) then raise exception 'Esta lechuza no puede llegar a esa persona'; end if;
+    if length(trim(coalesce(p->>'nota', ''))) < 1 then raise exception 'Escribe tu carta'; end if;
+    if not (coalesce(p->>'papel', '') = any (papeles)) then raise exception 'Elige el papel de la carta'; end if;
+    if nullif(p->>'regalo', '') is not null and not (p->>'regalo' = any (lech_regalos())) then raise exception 'Ese regalo no existe'; end if;
+    if (select count(*) from lech_cartas where de = me and creada > now() - interval '1 day') >= 20 then
+      raise exception 'Tu lechuza está agotada: ya mandaste 20 cartas hoy 🦉 Mañana puedes mandar más.';
+    end if;
+    insert into lech_cartas (de, para, papel, nota, regalo, musica, anonimo)
+    values (me, otro, p->>'papel', left(trim(p->>'nota'), 600), nullif(p->>'regalo', ''), lech_musica(p->>'musica'),
+            coalesce((p->>'anonimo')::boolean, false));
+
+  elsif accion = 'reaccionar' then            -- ❤️ reaccionar (o quitar la reacción con emoji vacío)
+    select c.para into otro from lech_cartas c join lech_personas d on d.id = c.para
+     where c.id = (p->>'carta')::bigint and c.abierta is not null and (d.buzon_publico or c.para = me);
+    if otro is null then raise exception 'No se puede reaccionar a esa carta'; end if;
+    if lech_bloqueo(otro, me) then raise exception 'No se puede reaccionar a esa carta'; end if;
+    if nullif(p->>'emoji', '') is null then
+      delete from lech_reacciones where carta_id = (p->>'carta')::bigint and persona_id = me;
+    else
+      if not (p->>'emoji' = any (emojis)) then raise exception 'Elige uno de los emojis'; end if;
+      insert into lech_reacciones (carta_id, persona_id, emoji) values ((p->>'carta')::bigint, me, p->>'emoji')
+      on conflict (carta_id, persona_id) do update set emoji = excluded.emoji, creada = now();
+    end if;
+
+  elsif accion = 'bloquear' then              -- 🚫 ya no puede mandarme lechuzas ni reaccionar a mis cartas (sí ver mi buzón)
+    otro := (p->>'persona')::bigint;
+    if otro = me or not exists (select 1 from lech_personas where id = otro) then raise exception 'Elige a otra persona'; end if;
+    insert into lech_bloqueos (quien, bloqueado) values (me, otro) on conflict do nothing;
+    delete from lech_reacciones r using lech_cartas c where r.carta_id = c.id and c.para = me and r.persona_id = otro;
+    update lech_especiales set estado = 'cancelada', cerrada = now(), visto = true
+     where estado = 'pendiente' and de = otro and para = me;
+
+  elsif accion = 'desbloquear' then
+    delete from lech_bloqueos where quien = me and bloqueado = (p->>'persona')::bigint;
+
+  elsif accion = 'especial_pedir' then        -- ⭐ pedirle a alguien que sea mi persona especial
     otro := (p->>'para')::bigint;
-    if yo.estado = 'pareja' then raise exception 'Ya tienes pareja confirmada'; end if;
-    if otro = me or not exists (select 1 from baile_personas where id = otro) then raise exception 'Elige a otra persona'; end if;
-    if not baile_mismo_grupo(me, otro) then raise exception 'Profesores con profesores y alumnos con alumnos 🎓'; end if;
-    if (select estado from baile_personas where id = otro) = 'pareja' then raise exception 'Esa persona ya tiene pareja confirmada'; end if;
-    if exists (select 1 from baile_solicitudes where de = otro and para = me and estado = 'pendiente') then
-      update baile_solicitudes set estado = 'aceptada' where de = otro and para = me and estado = 'pendiente';
-      perform baile_formar_pareja(me, otro, 'propia');
-    else
-      update baile_solicitudes set estado = 'cancelada', visto = true where de = me and estado = 'pendiente';
-      insert into baile_solicitudes (de, para) values (me, otro);
-      perform baile_cancelar_invitaciones(me);
-      update baile_personas set estado = 'tiene' where id = me;
+    if otro is null or otro = me or not exists (select 1 from lech_personas where id = otro) then raise exception 'Elige a otra persona'; end if;
+    if yo.especial is not null then raise exception 'Ya tienes persona especial ⭐'; end if;
+    if (select especial from lech_personas where id = otro) is not null then raise exception 'Esa persona ya tiene persona especial ⭐'; end if;
+    if lech_bloqueo(otro, me) then raise exception 'No se puede mandar esta solicitud'; end if;
+    if exists (select 1 from lech_especiales where de = me and estado = 'pendiente') then
+      raise exception 'Ya tienes una solicitud esperando respuesta. Cancélala en Ajustes si quieres pedírselo a otra persona.';
     end if;
-
-  elsif accion = 'cancelar_solicitud' then
-    update baile_solicitudes set estado = 'cancelada', visto = true where de = me and estado = 'pendiente';
-
-  elsif accion = 'responder_solicitud' then
-    select * into s from baile_solicitudes where id = (p->>'id')::bigint and para = me and estado = 'pendiente';
-    if not found then raise exception 'Esa solicitud ya no está pendiente'; end if;
-    if (p->>'acepta')::boolean then
-      if yo.estado = 'pareja' then raise exception 'Ya tienes pareja confirmada'; end if;
-      update baile_solicitudes set estado = 'aceptada' where id = s.id;
-      perform baile_formar_pareja(me, s.de, 'propia');
-    else
-      update baile_solicitudes set estado = 'rechazada' where id = s.id;
+    if exists (select 1 from lech_especiales where de = otro and para = me and estado = 'pendiente') then
+      raise exception 'Esa persona ya te lo pidió a ti ⭐ Abre su carta dorada en tu buzón.';
     end if;
+    insert into lech_especiales (de, para, nota) values (me, otro, left(trim(coalesce(p->>'nota', '')), 300));
 
-  elsif accion = 'votar' then                -- 🎩 💚 / ✖️ en el Sombrero
-    otro := (p->>'para')::bigint;
-    if yo.estado <> 'busca' then raise exception 'Solo mientras buscas con quién ir'; end if;
-    if not baile_compatibles(me, otro) then raise exception 'Esa persona ya no está disponible'; end if;
-    insert into baile_votos (de, para, gusta) values (me, otro, (p->>'gusta')::boolean)
-    on conflict (de, para) do update set gusta = excluded.gusta, creado = now();
-    if (p->>'gusta')::boolean and exists (select 1 from baile_votos where de = otro and para = me and gusta) then
-      insert into baile_matches (a, b, visto_a, visto_b) values (least(me, otro), greatest(me, otro), me < otro, me > otro)
-      on conflict (a, b) do nothing;
-      return baile_estado(me) || jsonb_build_object('match_con', baile_publico(otro) || jsonb_build_object('comunes', to_jsonb(baile_comunes(me, otro))));
-    end if;
+  elsif accion = 'especial_cancelar' then
+    update lech_especiales set estado = 'cancelada', cerrada = now(), visto = true where de = me and estado = 'pendiente';
 
-  elsif accion = 'ruptura_pedir' then        -- ✂️ pedir cortar el hilo dorado (con motivo y firma)
-    select case when a = me then b else a end into otro from baile_parejas where a = me or b = me;
-    if otro is null then raise exception 'No tienes pareja confirmada'; end if;
-    if exists (select 1 from baile_rupturas where estado = 'pendiente' and (de in (me, otro) or para in (me, otro))) then
-      raise exception 'Ya hay una solicitud para cortar el hilo esperando firma';
-    end if;
-    if length(trim(coalesce(p->>'motivo', ''))) < 3 then raise exception 'Escribe el motivo'; end if;
-    if coalesce(p->>'firma', '') !~ '^data:image/(png|jpeg|webp);base64,' or length(p->>'firma') > 200000 then
-      raise exception 'Firma la solicitud antes de enviarla';
-    end if;
-    insert into baile_rupturas (de, para, motivo, firma_de) values (me, otro, left(trim(p->>'motivo'), 300), p->>'firma');
-
-  elsif accion = 'ruptura_cancelar' then     -- retirar la solicitud
-    update baile_rupturas set estado = 'cancelada', cerrada = now() where de = me and estado = 'pendiente';
-
-  elsif accion = 'ruptura_responder' then    -- firmar (se corta el hilo) o negarse
-    select de into otro from baile_rupturas where id = (p->>'id')::bigint and para = me and estado = 'pendiente';
-    if otro is null then raise exception 'Esa solicitud ya no está pendiente'; end if;
-    if (p->>'acepta')::boolean then
-      if coalesce(p->>'firma', '') !~ '^data:image/(png|jpeg|webp);base64,' or length(p->>'firma') > 200000 then
-        raise exception 'Firma para cortar el hilo';
+  elsif accion = 'especial_responder' then
+    select de into otro from lech_especiales where id = (p->>'id')::bigint and para = me and estado = 'pendiente';
+    if otro is null then raise exception 'Esta solicitud ya no está disponible'; end if;
+    if coalesce((p->>'acepta')::boolean, false) then
+      if yo.especial is not null or (select especial from lech_personas where id = otro) is not null then
+        update lech_especiales set estado = 'cancelada', cerrada = now(), visto = true where id = (p->>'id')::bigint;
+        raise exception 'Esta solicitud ya no está disponible';
       end if;
-      update baile_rupturas set estado = 'cortada', firma_para = p->>'firma', cerrada = now(), visto_para = true
-       where id = (p->>'id')::bigint;
-      delete from baile_parejas where (a = me and b = otro) or (a = otro and b = me);
-      update baile_personas set estado = 'tiene' where id in (me, otro);
-      delete from baile_votos where (de = me and para = otro) or (de = otro and para = me);   -- el Sombrero no los vuelve a juntar solo
-      delete from baile_matches where a = least(me, otro) and b = greatest(me, otro);
+      update lech_especiales set estado = 'aceptada', cerrada = now() where id = (p->>'id')::bigint;
+      perform lech_unir(me, otro);
     else
-      update baile_rupturas set estado = 'rechazada', cerrada = now(), visto_para = true where id = (p->>'id')::bigint;
+      update lech_especiales set estado = 'rechazada', cerrada = now() where id = (p->>'id')::bigint;
     end if;
 
-  elsif accion = 'externa_crear' then        -- 💌 invitación por link para tu pareja de fuera de la comunidad
-    if yo.estado = 'pareja' then raise exception 'Ya tienes pareja confirmada'; end if;
-    if exists (select 1 from baile_externas where de = me and estado = 'pendiente') then
-      raise exception 'Ya tienes una invitación por link esperando respuesta';
+  elsif accion = 'finite_pedir' then          -- 🪄 Finite Incantatem: firmo yo y le llega a la otra persona
+    if yo.especial is null then raise exception 'No tienes persona especial'; end if;
+    if exists (select 1 from lech_finites where estado = 'pendiente' and (de in (me, yo.especial) and para in (me, yo.especial))) then
+      raise exception 'Ya hay un Finite Incantatem esperando firma';
     end if;
-    v := trim(coalesce(p->>'nombre', ''));
-    if length(v) < 2 or length(v) > 40 then raise exception 'Escribe el nombre de tu pareja'; end if;
-    fid := baile_foto_regalo(me, p);
-    tok := substr(replace(gen_random_uuid()::text, '-', ''), 1, 14);
-    insert into baile_externas (codigo, de, nombre, regalo, nota, foto, titulo, musica, letra)
-    values (tok, me, v, p->>'regalo', left(trim(coalesce(p->>'nota', '')), 500), fid,
-            case when fid is not null then left(trim(p->>'titulo'), 40) end, baile_musica(p), baile_letra(p));
-    perform baile_cancelar_invitaciones(me);
-    update baile_solicitudes set estado = 'cancelada', visto = true where de = me and estado = 'pendiente';
-    update baile_personas set estado = 'tiene' where id = me;
+    insert into lech_finites (de, para, motivo) values (me, yo.especial, left(trim(coalesce(p->>'motivo', '')), 300));
 
-  elsif accion = 'externa_cancelar' then
-    update baile_externas set estado = 'cancelada' where de = me and estado in ('pendiente', 'rechazada');
-    if yo.estado = 'pareja' and not exists (select 1 from baile_parejas where a = me or b = me)
-       and (p->>'tambien_aceptada')::boolean then
-      update baile_externas set estado = 'cancelada' where de = me and estado = 'aceptada';
-      update baile_personas set estado = 'tiene' where id = me;
-    end if;
+  elsif accion = 'finite_cancelar' then
+    update lech_finites set estado = 'cancelada', cerrada = now(), visto = true where de = me and estado = 'pendiente';
 
-  elsif accion = 'invitar' then              -- "¿vamos juntos al baile?" con regalo y carta (solo después de un match)
-    otro := (p->>'para')::bigint;
-    if not baile_abiertas() then
-      if now() > baile_cfg('cierre')::timestamptz then raise exception 'El plazo para invitar ya terminó'; end if;
-      raise exception 'Las invitaciones todavía no están abiertas. ¡Muy pronto!';
-    end if;
-    if yo.estado <> 'busca' then raise exception 'Solo puedes invitar mientras buscas pareja'; end if;
-    if not baile_compatibles(me, otro) then raise exception 'No puedes invitar a esa persona'; end if;
-    select * into inv from baile_invitaciones where de = otro and para = me and estado = 'pendiente';
-    if found then                            -- ¡ya te había invitado! invitar = aceptar
-      perform baile_aceptar(inv.id, p);
-      return baile_estado(me);
-    end if;
-    if not exists (select 1 from baile_matches where a = least(me, otro) and b = greatest(me, otro)) then
-      raise exception 'Primero tienen que hacer match en el Sombrero ✨';
-    end if;
-    if exists (select 1 from baile_invitaciones where de = me and estado = 'pendiente') then
-      raise exception 'Ya tienes una invitación esperando respuesta. Espera o cancélala para invitar a otra persona.';
-    end if;
-    if exists (select 1 from baile_invitaciones where de = me and para = otro and estado = 'rechazada') then
-      raise exception 'Esa persona ya respondió a tu invitación';
-    end if;
-    fid := baile_foto_regalo(me, p);
-    insert into baile_invitaciones (de, para, regalo, nota, foto, titulo, revela, musica, letra)
-    values (me, otro, p->>'regalo', left(trim(coalesce(p->>'nota', '')), 500), fid,
-            case when fid is not null then left(trim(p->>'titulo'), 40) end,
-            coalesce((p->>'revela')::boolean, false) and exists (select 1 from baile_secretos where de = me and para = otro and anonimo),
-            baile_musica(p), baile_letra(p));
-
-  elsif accion = 'responder_invitacion' then
-    select * into inv from baile_invitaciones where id = (p->>'id')::bigint and para = me and estado = 'pendiente';
-    if not found then raise exception 'Esa invitación ya no está activa'; end if;
-    if (p->>'acepta')::boolean then
-      if yo.estado = 'pareja' then raise exception 'Ya tienes pareja confirmada'; end if;
-      perform baile_aceptar(inv.id, p);
+  elsif accion = 'finite_responder' then
+    select de into otro from lech_finites where id = (p->>'id')::bigint and para = me and estado = 'pendiente';
+    if otro is null then raise exception 'Este Finite Incantatem ya no está disponible'; end if;
+    if coalesce((p->>'firma')::boolean, false) then
+      update lech_finites set estado = 'firmada', cerrada = now() where id = (p->>'id')::bigint;
+      update lech_personas set especial = null where id in (me, otro) and especial in (me, otro);
     else
-      update baile_invitaciones set estado = 'rechazada', cerrada = now(), visto_para = true where id = inv.id;
+      update lech_finites set estado = 'rechazada', cerrada = now() where id = (p->>'id')::bigint;
     end if;
 
-  elsif accion = 'cancelar_invitacion' then
-    update baile_invitaciones set estado = 'cancelada', cerrada = now(), visto_de = true where de = me and estado = 'pendiente';
-
-  elsif accion = 'visto' then
-    if p->>'tipo' = 'match' then
-      update baile_matches set visto_a = visto_a or a = me, visto_b = visto_b or b = me where id = (p->>'id')::bigint and (a = me or b = me);
-    elsif p->>'tipo' = 'ruptura' then
-      update baile_rupturas set visto_de = visto_de or de = me, visto_para = visto_para or para = me
-       where id = (p->>'id')::bigint and (de = me or para = me);
-    elsif p->>'tipo' = 'externa' then
-      update baile_externas set visto = true where de = me;
-    elsif p->>'tipo' = 'solicitud_rechazada' then
-      update baile_solicitudes set visto = true where id = (p->>'id')::bigint and de = me;
-    elsif p->>'tipo' = 'pareja' then
-      update baile_parejas set visto_a = visto_a or a = me, visto_b = visto_b or b = me where a = me or b = me;
-    else
-      update baile_invitaciones set visto_de = visto_de or de = me, visto_para = visto_para or para = me
-       where id = (p->>'id')::bigint and (de = me or para = me);
+  elsif accion = 'visto' then                 -- ya vi la respuesta a lo que pedí
+    if p->>'tipo' like 'especial%' then
+      update lech_especiales set visto = true where id = (p->>'id')::bigint and de = me;
+    elsif p->>'tipo' like 'finite%' then
+      update lech_finites set visto = true where id = (p->>'id')::bigint and de = me;
     end if;
-
-  elsif accion = 'lechuza' then             -- regalo a tu pareja confirmada
-    select case when a = me then b else a end into otro from baile_parejas where a = me or b = me;
-    if otro is null then raise exception 'Primero necesitas pareja confirmada'; end if;
-    if (select count(*) from baile_lechuzas where de = me and creada > now() - interval '1 day') >= 15 then
-      raise exception 'Las lechuzas están agotadas por hoy 🦉 Mañana pueden volar más.';
-    end if;
-    fid := baile_foto_regalo(me, p);
-    insert into baile_lechuzas (de, para, regalo, nota, sorpresa, foto, titulo, musica, letra)
-    values (me, otro, p->>'regalo', left(trim(coalesce(p->>'nota', '')), 500), coalesce((p->>'sorpresa')::boolean, false),
-            fid, case when fid is not null then left(trim(p->>'titulo'), 40) end, baile_musica(p), baile_letra(p));
-
-  elsif accion = 'leer_lechuzas' then
-    update baile_lechuzas set leida = true
-     where para = me and not leida and not (sorpresa and now() < baile_cfg('baile')::timestamptz);
-
-  elsif accion = 'crush' then                -- elegir (o quitar) a quién mandarle regalos secretos
-    if p->>'para' is null or p->>'para' = '' then
-      update baile_personas set crush = null where id = me;
-    else
-      otro := (p->>'para')::bigint;
-      if yo.estado = 'pareja' then raise exception 'Ya tienes pareja: los regalos secretos son para quien todavía busca'; end if;
-      if otro = me or not exists (select 1 from baile_personas where id = otro) then raise exception 'Elige a otra persona'; end if;
-      if (select estado from baile_personas where id = otro) = 'pareja' then raise exception 'Esa persona ya tiene pareja para el baile'; end if;
-      if exists (select 1 from baile_bloqueos where para = otro and de = me) then raise exception 'Esa persona prefiere no recibir regalos secretos'; end if;
-      update baile_personas set crush = otro where id = me;
-    end if;
-
-  elsif accion = 'secreto' then              -- 🎁 regalo para quien quieras, con tu nombre o en secreto
-    otro := coalesce(nullif(p->>'para', '')::bigint, yo.crush);
-    if otro is null or otro = me or not exists (select 1 from baile_personas where id = otro) then raise exception 'Elige a quién se lo mandas'; end if;
-    if not baile_mismo_grupo(me, otro) then raise exception 'Profesores con profesores y alumnos con alumnos 🎓'; end if;
-    if exists (select 1 from baile_bloqueos where para = otro and de = me) then raise exception 'Esa persona prefiere no recibir regalos tuyos'; end if;
-    if (select count(*) from baile_secretos where de = me and creada > now() - interval '1 day') >= 10 then
-      raise exception 'Ya mandaste 10 regalos hoy 🎁 Mañana puedes mandar más.';
-    end if;
-    fid := baile_foto_regalo(me, p);
-    insert into baile_secretos (de, para, regalo, nota, foto, titulo, anonimo, musica, letra)
-    values (me, otro, p->>'regalo', left(trim(coalesce(p->>'nota', '')), 500), fid,
-            case when fid is not null then left(trim(p->>'titulo'), 40) end, coalesce((p->>'anonimo')::boolean, true), baile_musica(p), baile_letra(p));
-
-  elsif accion = 'bloquear_secreto' then     -- no quiero recibir más regalos de esa persona (aunque no sepa quién es)
-    insert into baile_bloqueos (para, de)
-    select me, de from baile_secretos where id = (p->>'id')::bigint and para = me
-    on conflict do nothing;
-
-  elsif accion = 'leer_secretos' then
-    update baile_secretos set leida = true where para = me and not leida;
 
   else
     raise exception 'Acción desconocida';
   end if;
 
-  return baile_estado(me);
+  return lech_estado(me);
 end $$;
 
--- Solo la función baile() se puede llamar desde la página.
-revoke execute on function baile_cfg(text), baile_regalos(), baile_norm(text), baile_compat(text, text, text, text),
-  baile_compatibles(bigint, bigint), baile_mismo_grupo(bigint, bigint), baile_abiertas(), baile_publico(bigint), baile_comunes(bigint, bigint),
-  baile_foto_regalo(bigint, jsonb), baile_musica(jsonb), baile_letra(jsonb), baile_caducar(), baile_cancelar_invitaciones(bigint), baile_limpiar_invitaciones(bigint),
-  baile_formar_pareja(bigint, bigint, text), baile_unir_externa(text, bigint), baile_aceptar(bigint, jsonb), baile_perfiles(bigint), baile_estado(bigint)
+-- Solo la función lechuceria() se puede llamar desde la página.
+revoke execute on function lech_regalos(), lech_norm(text), lech_hoy(), lech_musica(text), lech_recorte(jsonb),
+  lech_foto_valida(text, int), lech_bloqueo(bigint, bigint), lech_mini(bigint), lech_reac(bigint, bigint),
+  lech_carta(lech_cartas, bigint), lech_estado(bigint), lech_buzon_de(bigint, bigint), lech_unir(bigint, bigint)
   from public, anon, authenticated;
-revoke execute on function baile(jsonb) from public;
-grant execute on function baile(jsonb) to anon, authenticated;
+revoke execute on function lechuceria(jsonb) from public;
+grant execute on function lechuceria(jsonb) to anon, authenticated;

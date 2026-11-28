@@ -1,3 +1,3 @@
-# Netlify: la página del baile es estática (no gasta horas de Render).
+# Netlify: La Lechucería es una página estática (no gasta horas de Render).
 [build]
   publish = "."
