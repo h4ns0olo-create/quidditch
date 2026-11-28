@@ -55,7 +55,7 @@ async function main() {
   const servidor = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
     env: {
       ...process.env, PORT: String(PUERTO), RENDER: '',
-      CLAVES_CURSOS: '1 = Fénix ; 4=mandragora;7=escoba;8=escoba; 13=nada; sinigual',
+      CLAVES_CURSOS: '1 = Fénix ; 4=mandragora;7=escoba;8=escoba; 14=nada; sinigual',
       SEGUNDOS_MIN: '2', BORRAR_TRAS_PUBLICAR_MS: '3000', BORRAR_SIN_PUBLICAR_MS: '600000',
       MINUTO_TABLON_MS: '300',   // en la prueba, 1 "minuto" del tablón dura 0,3 s (10 min = 3 s)
     },
@@ -67,18 +67,28 @@ async function main() {
 
   try {
     console.log('\n1. Contraseñas de los cursos');
-    comprobar(salida.includes('Cursos con contraseña: 2 de 12 (1, 4)'), 'se leen los cursos 1 y 4; 7 y 8 (repetidos) y 13 (no existe) se descartan');
-    comprobar(salida.includes('misma contraseña'), 'avisa de las contraseñas repetidas');
+    comprobar(salida.includes('Cursos con contraseña: 4 de 13 (1, 4, 7, 8)'), 'se leen los cursos 1, 4, 7 y 8; el 14 (no existe) se descarta');
+    comprobar(salida.includes('Los cursos 7, 8 comparten contraseña'), 'avisa de que los cursos 7 y 8 comparten contraseña (mismo profesor)');
     comprobar(!salida.toLowerCase().includes('escoba') && !salida.toLowerCase().includes('fénix'), 'los avisos no muestran las contraseñas');
     comprobar((await post('/api/profe/entrar', { clave: 'otra' })).error === 'Contraseña incorrecta.', 'contraseña incorrecta rechazada');
-    comprobar(!!(await post('/api/profe/entrar', { clave: 'escoba' })).error, 'una contraseña repetida en dos cursos no deja entrar');
+    const s78 = (await post('/api/profe/entrar', { clave: 'Escoba' })).sesion;
+    const e78 = await post('/api/profe/estado', {}, s78);
+    comprobar(e78.numCurso === 7 && e78.misCursos.map((c) => c.num).join() === '7,8', 'con la contraseña compartida entra a sus dos asignaturas (7 y 8)');
+    comprobar(!!(await post('/api/profe/cambiar-curso', { curso: 1 }, s78)).error, 'no puede cambiar a una asignatura ajena');
+    comprobar((await post('/api/profe/cambiar-curso', { curso: 8 }, s78)).ok && (await post('/api/profe/estado', {}, s78)).numCurso === 8, 'cambia a su otra asignatura');
+    const q8 = await post('/api/profe/abrir', { preguntas: PREGUNTAS, segundos: SEG }, s78);
+    await post('/api/profe/cambiar-curso', { curso: 7 }, s78);
+    comprobar((await post('/api/profe/estado', {}, s78)).quiz === null, 'cada asignatura tiene su propio quiz');
+    await post('/api/profe/cambiar-curso', { curso: 8 }, s78);
+    comprobar((await post('/api/profe/estado', {}, s78)).quiz.codigo === q8.codigo, 'al volver, su quiz sigue ahí');
+    await post('/api/profe/borrar-quiz', {}, s78);
     const s1 = (await post('/api/profe/entrar', { clave: ' fenix ' })).sesion;   // sin tilde y con espacios
     const s4 = (await post('/api/profe/entrar', { clave: 'MANDRAGORA' })).sesion;
     comprobar(!!s1 && !!s4, 'entra con la contraseña aunque cambien mayúsculas, tildes o espacios');
     comprobar((await post('/api/profe/estado', {}, 'inventada')).status === 401, 'sin sesión válida no se ve nada');
     const e1 = await post('/api/profe/estado', {}, s1);
     const e4 = await post('/api/profe/estado', {}, s4);
-    comprobar(e1.curso === 'Cuidado de criaturas mágicas' && e4.curso === 'Historia de la magia', 'cada profesor ve solo su curso');
+    comprobar(e1.curso === 'Defensa contra las Artes Oscuras' && e4.curso === 'Transformaciones', 'cada profesor ve solo su curso');
 
     console.log('\n2. Abrir quizzes (varios a la vez)');
     comprobar(/entre 5 y 10/.test((await post('/api/profe/abrir', { preguntas: PREGUNTAS.slice(0, 4), segundos: SEG }, s1)).error || ''), 'rechaza un quiz de 4 preguntas');

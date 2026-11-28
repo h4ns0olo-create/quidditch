@@ -309,6 +309,7 @@
     <button class="enlace" id="btnSalir">Salir</button>
   </div>
 
+  <div id="misCursos" hidden></div>
   <div class="pestanas" role="tablist">
     <button type="button" role="tab" id="pestQuiz" aria-selected="true">Quiz</button>
     <button type="button" role="tab" id="pestTablon" aria-selected="false">Tablón de tareas</button>
@@ -367,8 +368,23 @@ c) Roja</pre>
 // ------------------------------------------------------------ utilidades
 const $ = (id) => document.getElementById(id);
 const CASAS = ['Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
-const CURSOS = ['Cuidado de criaturas mágicas', 'Pociones (años mayores)', 'Pociones (años menores)', 'Historia de la magia',
-  'DCLAO', 'Encantamientos', 'Vuelo', 'Aparición', 'Aritmancia', 'Astronomía', 'Runas antiguas', 'Adivinación'];
+// Asignaturas, en el mismo orden que en server.js.
+const CURSOS = [
+  { nombre: 'Defensa contra las Artes Oscuras', dibujo: 'dclao' },
+  { nombre: 'Duelo mágico', dibujo: 'duelo' },
+  { nombre: 'Pociones', dibujo: 'pociones' },
+  { nombre: 'Transformaciones', dibujo: 'transformaciones' },
+  { nombre: 'Vuelo', dibujo: 'vuelo' },
+  { nombre: 'Estudios muggles', dibujo: 'muggles' },
+  { nombre: 'Astronomía', dibujo: 'astronomia' },
+  { nombre: 'Historia de la magia', dibujo: 'historia' },
+  { nombre: 'Encantamientos', dibujo: 'encantamientos' },
+  { nombre: 'Adivinación', dibujo: 'adivinacion' },
+  { nombre: 'Alquimia', dibujo: 'alquimia' },
+  { nombre: 'Aparición', dibujo: 'aparicion' },
+  { nombre: 'Cuidado de criaturas mágicas', dibujo: 'criaturas' },
+];
+const dibujoCurso = (num) => (CURSOS[num - 1] || {}).dibujo || 'nueva';
 const COLORES = {
   Gryffindor: ['#7f0909', '#ffd34e'], Hufflepuff: ['#eeb939', '#1a1a1a'],
   Ravenclaw: ['#1b2a5c', '#d9b47a'], Slytherin: ['#1a472a', '#e0e0e0'],
@@ -400,7 +416,7 @@ function ver(id) {
 }
 function pintarClase(cont, numCurso, curso, arriba) {
   cont.innerHTML = '';
-  cont.append(dibujo(numCurso), el('div', null, el('small', null, arriba || 'Clase de'), el('b', null, curso)));
+  cont.append(dibujo(dibujoCurso(numCurso)), el('div', null, el('small', null, arriba || 'Clase de'), el('b', null, curso)));
 }
 let temporizador = null;     // un solo temporizador de consulta activo a la vez
 function programar(fn, ms) { clearTimeout(temporizador); temporizador = setTimeout(fn, ms); }
@@ -665,8 +681,8 @@ async function prepararImagen(r) {
       .map((f) => document.fonts.load(f)));
   } catch {}
   const dib = {};
-  await Promise.all([[r.numCurso, 120], ...CASAS.map((c) => [c, 84]), ...CASAS.map((c) => [c + '@ban', 70])].map(async ([n, t]) => {
-    dib[n] = await imagenDibujo(String(n).replace('@ban', ''), t);
+  await Promise.all([['curso', 120], ...CASAS.map((c) => [c, 84]), ...CASAS.map((c) => [c + '@ban', 70])].map(async ([n, t]) => {
+    dib[n] = await imagenDibujo(n === 'curso' ? dibujoCurso(r.numCurso) : n.replace('@ban', ''), t);
   }));
   return dibujarImagen(r, dib);
 }
@@ -702,7 +718,7 @@ function dibujarImagen(r, dib) {
   g.fillStyle = SUAVE; g.textAlign = 'center';
   g.font = `28px FellSC, Fell, Georgia, serif`;
   g.fillText('Colegio Hogwarts · Resultados del quiz', centro, 52);
-  if (dib[r.numCurso]) g.drawImage(dib[r.numCurso], IZQ, 82, 120, 120);
+  if (dib.curso) g.drawImage(dib.curso, IZQ, 82, 120, 120);
   g.textAlign = 'left';
   g.fillStyle = TINTA;
   g.font = `52px Fell, Georgia, serif`;
@@ -1051,15 +1067,40 @@ async function cargarProfe() {
   if (!r) return;
   if (r.error) { programar(cargarProfe, 3000); return; }
   const primera = !infoProfe;
+  const cambio = !primera && infoProfe.numCurso !== r.numCurso;
   infoProfe = r;
-  if (primera || $('vProfe').hidden) {
+  if (primera || cambio || $('vProfe').hidden) {
     pintarClase($('profeClase'), r.numCurso, r.curso, 'Profesor/a de');
+    pintarMisCursos();
+    if (cambio) $('formPreguntas').innerHTML = '';   // cada asignatura tiene su propio borrador
     prepararFormulario();
-    ver('vProfe');
+    if ($('vProfe').hidden) ver('vProfe');
   }
   pintarPanel();
   pintarTablonProfe();
   programar(cargarProfe, 3000);
+}
+
+// ---- el mismo profesor con varias asignaturas (misma contraseña): botones para cambiar de una a otra
+function pintarMisCursos() {
+  const cont = $('misCursos');
+  const mios = infoProfe.misCursos || [];
+  cont.hidden = mios.length < 2;
+  cont.innerHTML = '';
+  if (mios.length < 2) return;
+  cont.append(el('p', { class: 'suave' }, 'Tus asignaturas (cada una tiene su propio quiz y su propio tablón):'),
+    el('div', { class: 'selector' }, mios.map((c) => el('button', {
+      type: 'button', 'aria-pressed': String(c.num === infoProfe.numCurso),
+      onclick: async () => {
+        if (c.num === infoProfe.numCurso) return;
+        const r = await profe('/api/profe/cambiar-curso', { curso: c.num });
+        if (!r) return;
+        if (r.error) return alert(r.error);
+        mostrandoNuevo = false; clavePanel = ''; firmaResultados = ''; claveTablon = '';
+        window.scrollTo(0, 0);
+        cargarProfe();
+      },
+    }, c.nombre))));
 }
 
 // ---- pestañas del profesor: Quiz | Tablón de tareas
@@ -1328,7 +1369,7 @@ function prepararFormulario() {
   }
   $('crearAyuda').textContent = `Entre ${infoProfe.minPreguntas} y ${infoProfe.maxPreguntas} preguntas, cada una con 3 alternativas y una sola correcta.`;
   if (!cantidadPreguntas()) {
-    const b = guardado.get('borradorQuiz');
+    const b = guardado.get('borradorQuiz_' + infoProfe.numCurso);
     const n = b && b.preguntas ? b.preguntas.length : infoProfe.minPreguntas;
     ponerCantidad(n);
     cargarBorrador();
@@ -1381,10 +1422,10 @@ function llenarFormulario(preguntas) {
   });
 }
 function guardarBorrador() {
-  if (infoProfe) guardado.set('borradorQuiz', { preguntas: leerFormulario(), segundos: $('segundos').value });
+  if (infoProfe) guardado.set('borradorQuiz_' + infoProfe.numCurso, { preguntas: leerFormulario(), segundos: $('segundos').value });
 }
 function cargarBorrador() {
-  const b = guardado.get('borradorQuiz');
+  const b = guardado.get('borradorQuiz_' + infoProfe.numCurso);
   if (!b) return;
   llenarFormulario(b.preguntas || []);
   if (b.segundos && [...$('segundos').options].some((o) => o.value === String(b.segundos))) $('segundos').value = String(b.segundos);
@@ -1457,10 +1498,10 @@ async function abrirQuiz() {
 }
 
 // ------------------------------------------------------------ arranque
-$('sello').innerHTML = dibujoSVG(6);
+$('sello').innerHTML = dibujoSVG('encantamientos');
 $('sello').setAttribute('aria-hidden', 'true');
-CURSOS.forEach((nombre, i) => $('asignaturas').append(el('div', null, dibujo(i + 1), nombre)));
-$('ePluma').innerHTML = dibujoSVG(4);
+CURSOS.forEach((c) => $('asignaturas').append(el('div', null, dibujo(c.dibujo), c.nombre)));
+$('ePluma').innerHTML = dibujoSVG('historia');
 $('btnEntrar').addEventListener('click', entrar);
 $('tArchivo').addEventListener('change', elegirFoto);
 $('btnSalirTablon').addEventListener('click', () => {

@@ -39,19 +39,21 @@ const MAX_FOTO_BYTES = 450 * 1024;                                              
 const MAX_FOTOS_BYTES = entero(process.env.MAX_FOTOS_MB, 200, 1, 2000) * 1024 * 1024; // todas las fotos juntas en memoria
 
 const CASAS = ['Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
+// Asignaturas (el número es el que se usa en CLAVES_CURSOS). Si cambian, hay que cambiarlas aquí y en public/index.html.
 const CURSOS = [
-  'Cuidado de criaturas mágicas',
-  'Pociones (años mayores)',
-  'Pociones (años menores)',
-  'Historia de la magia',
-  'DCLAO',
-  'Encantamientos',
-  'Vuelo',
-  'Aparición',
-  'Aritmancia',
-  'Astronomía',
-  'Runas antiguas',
-  'Adivinación',
+  'Defensa contra las Artes Oscuras',   // 1
+  'Duelo mágico',                       // 2
+  'Pociones',                           // 3
+  'Transformaciones',                   // 4
+  'Vuelo',                              // 5
+  'Estudios muggles',                   // 6
+  'Astronomía',                         // 7
+  'Historia de la magia',               // 8
+  'Encantamientos',                     // 9
+  'Adivinación',                        // 10
+  'Alquimia',                           // 11
+  'Aparición',                          // 12
+  'Cuidado de criaturas mágicas',       // 13
 ];
 
 // Quita mayúsculas, tildes y espacios repetidos: "  Ánna  María" -> "anna maria".
@@ -82,17 +84,14 @@ function leerClaves(texto) {
     if (porCurso.has(num)) avisos.push(`El curso ${num} aparece dos veces: vale la última contraseña.`);
     porCurso.set(num, clave);
   });
-  // Dos cursos con la misma contraseña: no se sabría a cuál entrar, así que ninguno funciona.
+  // Varios cursos con la misma contraseña = el mismo profesor: entra a todos y cambia de uno a otro en su panel.
   const repetidas = new Map();
   for (const [num, clave] of porCurso) {
     if (!repetidas.has(clave)) repetidas.set(clave, []);
     repetidas.get(clave).push(num);
   }
   for (const nums of repetidas.values()) {
-    if (nums.length > 1) {
-      avisos.push(`Los cursos ${nums.join(', ')} tienen la misma contraseña: no podrán entrar hasta que les pongas contraseñas distintas.`);
-      nums.forEach((n) => porCurso.delete(n));
-    }
+    if (nums.length > 1) avisos.push(`Los cursos ${nums.join(', ')} comparten contraseña: es el mismo profesor y entra a todos ellos.`);
   }
   return { porCurso, avisos };
 }
@@ -335,20 +334,22 @@ function profeEntrar(d, req) {
   if (f && f.n >= 10) return { error: 'Demasiados intentos fallidos. Espera 10 minutos.' };
   if (!CLAVES.porCurso.size) return { error: 'Todavía no hay contraseñas configuradas (falta CLAVES_CURSOS en Render).' };
   const clave = normalizar(d.clave || '');
-  let curso = 0;
-  for (const [num, c] of CLAVES.porCurso) if (clave && c === clave) curso = num;
-  if (!curso) {
+  const cursos = [];
+  for (const [num, c] of CLAVES.porCurso) if (clave && c === clave) cursos.push(num);
+  cursos.sort((a, b) => a - b);
+  if (!cursos.length) {
     if (f) f.n++; else fallosLogin.set(ip, { n: 1, desde: Date.now() });
     return { error: 'Contraseña incorrecta.' };
   }
   const t = token();
-  sesiones.set(t, { curso, creada: Date.now() });
+  sesiones.set(t, { cursos, curso: cursos[0], creada: Date.now() });   // curso = la asignatura que tiene abierta ahora
   return { sesion: t };
 }
 
-function profeEstado(curso) {
+function profeEstado(curso, d, s) {
   const q = quizzes.get(quizDeCurso.get(curso));
-  const r = { curso: CURSOS[curso - 1], numCurso: curso, minPreguntas: MIN_PREGUNTAS, maxPreguntas: MAX_PREGUNTAS, segundosMin: SEGUNDOS_MIN,
+  const r = { curso: CURSOS[curso - 1], numCurso: curso,
+    misCursos: s.cursos.map((n) => ({ num: n, nombre: CURSOS[n - 1] })), minPreguntas: MIN_PREGUNTAS, maxPreguntas: MAX_PREGUNTAS, segundosMin: SEGUNDOS_MIN,
     segundosMax: SEGUNDOS_MAX, segundosPorDefecto: SEGUNDOS_POR_DEFECTO, quiz: null,
     tablonMinutos: TABLON_MINUTOS, tablonAlargar: TABLON_ALARGAR_MIN, tablon: tablonParaProfe(curso) };
   if (!q) return r;
@@ -620,7 +621,13 @@ const RUTAS_ALUMNO = {
   '/api/tablon/quitar': tablonQuitar,
 };
 const RUTAS_PROFE = {
-  '/api/profe/estado': (curso) => profeEstado(curso),
+  '/api/profe/estado': profeEstado,
+  // El mismo profesor con varias asignaturas: cambia a otra de las suyas (nunca a una ajena).
+  '/api/profe/cambiar-curso': (curso, d, s) => {
+    if (!s.cursos.includes(Number(d.curso))) return { error: 'Esa asignatura no es tuya.' };
+    s.curso = Number(d.curso);
+    return { ok: true };
+  },
   '/api/profe/abrir': profeAbrir,
   '/api/profe/publicar': profePublicar,
   '/api/profe/ajustes': profeAjustes,
@@ -664,7 +671,7 @@ const server = http.createServer(async (req, res) => {
     if (RUTAS_PROFE[url]) {
       const s = sesiones.get(String(req.headers['x-sesion'] || ''));
       if (!s) return responder(res, 401, { error: 'Tu sesión terminó. Vuelve a escribir la contraseña.' });
-      return responder(res, 200, RUTAS_PROFE[url](s.curso, d));
+      return responder(res, 200, RUTAS_PROFE[url](s.curso, d, s));
     }
     responder(res, 404, { error: 'No encontrado' });
   } catch (e) {

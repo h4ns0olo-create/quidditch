@@ -61,26 +61,31 @@ La correcta se marca con un asterisco `*`. Al tocar "Pasar al formulario", las p
 formulario para revisarlas antes de abrir el quiz.
 
 ## Las contraseñas de los cursos
-Se guardan las 12 en **una sola variable** de Render llamada `CLAVES_CURSOS`, así:
+Se guardan todas en **una sola variable** de Render llamada `CLAVES_CURSOS`, así:
 ```
-1=fenix; 2=bezoar; 3=mandragora; 4=duende; 5=patronus; 6=lumos; 7=escoba; 8=traslador; 9=numerologia; 10=telescopio; 11=futhark; 12=bolacristal
+1=ClaveUno; 2=ClaveDos; 3=ClaveTres; ...
 ```
-(número del curso, signo `=`, contraseña; separadas por punto y coma `;`). Son ejemplos: **inventa las tuyas**.
+(número de la asignatura, signo `=`, contraseña; separadas por punto y coma `;`). Son ejemplos: **inventa las tuyas**.
 - No uses `;` dentro de una contraseña. Mayúsculas y tildes dan igual al escribirla.
-- Cada curso necesita una contraseña distinta. Si dos se repiten, esos dos cursos no podrán entrar.
-- Para el prototipo basta con poner solo el curso 1, por ejemplo `1=fenix`.
+- **El mismo profesor en varias asignaturas:** pon la misma contraseña en todas ellas (por ejemplo `8=Clave; 9=Clave`).
+  Ese profesor entra una vez y en su panel le salen botones para cambiar de asignatura; cada una tiene su propio
+  quiz y su propio tablón.
 
-| N.º | Curso | N.º | Curso |
+| N.º | Asignatura | N.º | Asignatura |
 |---|---|---|---|
-| 1 | Cuidado de criaturas mágicas | 7 | Vuelo |
-| 2 | Pociones (años mayores) | 8 | Aparición |
-| 3 | Pociones (años menores) | 9 | Aritmancia |
-| 4 | Historia de la magia | 10 | Astronomía |
-| 5 | DCLAO | 11 | Runas antiguas |
-| 6 | Encantamientos | 12 | Adivinación |
+| 1 | Defensa contra las Artes Oscuras | 8 | Historia de la magia |
+| 2 | Duelo mágico | 9 | Encantamientos |
+| 3 | Pociones | 10 | Adivinación |
+| 4 | Transformaciones | 11 | Alquimia |
+| 5 | Vuelo | 12 | Aparición |
+| 6 | Estudios muggles | 13 | Cuidado de criaturas mágicas |
+| 7 | Astronomía | | |
+
+Si cambian las asignaturas, hay que cambiar la lista en `server.js` y en `public/index.html` (con su dibujo de
+`public/dibujos.js`).
 
 Para comprobar que quedó bien: abre `https://TU-DIRECCION.onrender.com/salud`. Debe decir
-`"cursosConfigurados":12` (o 1 si solo pusiste el curso 1).
+`"cursosConfigurados":13`.
 
 Para cambiar una contraseña: Render → tu servicio del quiz → **Environment** → editar `CLAVES_CURSOS` →
 **Save Changes**. El servicio se reinicia solo (los quizzes abiertos en ese momento se pierden: hazlo cuando no
