@@ -114,3 +114,10 @@ Importante del plan gratuito:
 ## Ajustes
 En `server.js`, arriba del todo: puntos por gol y snitch, duraciones, momentos de la snitch, tiempo para pasar, espera entre bludgers,
 y en `RETOS` el ancho de la zona (`ancho`), la velocidad (`periodo`) y el tiempo (`limite`) de cada minijuego.
+
+## Carrusel de Instagram "Cómo jugar al Quidditch"
+
+`node herramientas/carrusel.js` arranca el juego en local, juega con personajes inventados en iPhones simulados,
+saca las capturas (con el botón de cada paso marcado en naranja) y deja 5 imágenes de 1080x1350 en la carpeta
+`carrusel/` (portada + 12 pasos, 3 por imagen). Si la página cambia, se vuelve a ejecutar y listo. Los textos de
+los pasos están en `PASOS`, dentro del mismo archivo.
