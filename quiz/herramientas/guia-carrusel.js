@@ -280,7 +280,7 @@ function portada(dibujos) {
       <div class="iconos centro">${cursos.map((n) => icono(n, 84)).join('')}<br>${casas.map((n) => icono(n, 84)).join('')}</div>
       <div class="pizarra"><div class="peq">Entrada para profesores</div><div class="web">quiz-clases.onrender.com/?profe</div></div>
       <div class="papel"><h3>Antes de empezar</h3><ul>
-        <li>Tu contraseña te la paso por privado. No la compartas.</li>
+        <li>Para obtener tu contraseña, escribe al desarrollador por privado. No la compartas.</li>
         <li>Abre la página 1 o 2 minutos antes de la clase: a veces tarda un poco en cargar.</li>
       </ul></div>
     </div><div class="pie">1 / 4 · desliza →</div></body></html>`;
