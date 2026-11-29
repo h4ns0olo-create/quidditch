@@ -31,6 +31,7 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 
 **Más cosas:**
 - **Las cartas** pueden llevar regalo y canción (YouTube desde el minuto que elijas, o Spotify). Se pueden mandar **con tu nombre o anónimas**. Cada persona puede mandar hasta 20 al día.
+- **Responder una carta.** Quien la recibió puede escribir algo encima (por ejemplo "¡Gracias! ❤️"), como citar un tweet. Sale en su buzón y en el Correo del día. Se puede editar o quitar.
 - **Reacciones con emoji.** Se quedan para siempre y no avisan. Tocándolas ves quién reaccionó y con qué.
 - **Fotos.** Una de perfil (en un circulito) y, si quieres, dos más que salen como fotos instantáneas (si no subes fotos extra, no sale ninguna). Al subirlas se ajustan con el dedo, y se pueden reajustar después en *Editar perfil*.
 - **⭐ Persona especial.** Es tu persona favorita del castillo: se pide desde su buzón y la otra persona acepta.

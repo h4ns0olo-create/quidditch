@@ -78,6 +78,8 @@ create table if not exists lech_cartas (                -- 🦉 las lechuzas
   abierta timestamptz,                                   -- cuándo la abrió (null = sigue sellada)
   creada  timestamptz not null default now()
 );
+-- 💬 la respuesta de quien recibió la carta (sale encima, como citar un tweet)
+alter table lech_cartas add column if not exists respuesta text, add column if not exists respondida timestamptz;
 create index if not exists lech_cartas_para on lech_cartas (para);
 create index if not exists lech_cartas_abierta on lech_cartas (abierta);
 create table if not exists lech_reacciones (            -- ❤️ reacciones (se quedan para siempre)
@@ -213,6 +215,7 @@ language sql stable set search_path = public as $$
     'regalo', case when c.abierta is not null then c.regalo end,
     'musica', case when c.abierta is not null then c.musica end,
     'reac', case when c.abierta is not null then lech_reac(c.id, me) end,
+    'respuesta', case when c.abierta is not null then c.respuesta end, 'respondida', c.respondida,
     'puedo_reaccionar', c.abierta is not null and not lech_bloqueo(c.para, me))
 $$;
 
@@ -401,11 +404,12 @@ begin
     if not exists (select 1 from lech_personas where id = otro) then raise exception 'Esa persona ya no está en La Lechucería'; end if;
     return lech_buzon_de(otro, me);
 
-  elsif accion = 'correo' then                -- 📜 Correo del día: lo abierto hoy (hora Argentina), de buzones públicos (y siempre el mío)
-    return coalesce((select jsonb_agg(lech_carta(c, me) || jsonb_build_object('para', lech_mini(c.para)) order by c.abierta desc)
+  elsif accion = 'correo' then                -- 📜 Correo del día: lo abierto o respondido hoy (hora Argentina), de buzones públicos (y siempre el mío)
+    return coalesce((select jsonb_agg(lech_carta(c, me) || jsonb_build_object('para', lech_mini(c.para)) order by greatest(c.abierta, coalesce(c.respondida, c.abierta)) desc)
                      from lech_cartas c join lech_personas d on d.id = c.para
                      where (d.buzon_publico or c.para = me) and c.abierta is not null
-                       and (c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()), '[]');
+                       and ((c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()
+                            or (c.respondida at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy())), '[]');
 
   elsif accion = 'reacciones' then            -- quién reaccionó a una carta y con qué
     return coalesce((select jsonb_agg(lech_mini(r.persona_id) || jsonb_build_object('emoji', r.emoji) order by r.creada)
@@ -481,6 +485,12 @@ begin
     insert into lech_cartas (de, para, papel, nota, regalo, musica, anonimo)
     values (me, otro, p->>'papel', left(trim(p->>'nota'), 600), nullif(p->>'regalo', ''), lech_musica(p->>'musica'),
             coalesce((p->>'anonimo')::boolean, false));
+
+  elsif accion = 'responder' then             -- 💬 responder una carta que recibí (texto vacío = quitar la respuesta)
+    v := nullif(left(trim(coalesce(p->>'texto', '')), 200), '');
+    update lech_cartas set respuesta = v, respondida = case when v is null then null else now() end
+     where id = (p->>'carta')::bigint and para = me and abierta is not null;
+    if not found then raise exception 'Solo puedes responder las cartas que recibiste'; end if;
 
   elsif accion = 'reaccionar' then            -- ❤️ reaccionar (o quitar la reacción con emoji vacío)
     select c.para into otro from lech_cartas c join lech_personas d on d.id = c.para

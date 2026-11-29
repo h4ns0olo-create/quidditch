@@ -176,6 +176,16 @@ button.chip{cursor:pointer}.chip.mas{background:rgba(242,200,121,.25)}
 .hechizo-i{font-family:'Pinyon Script',cursive;font-style:normal;font-size:1.3rem;color:#f2c879;font-weight:400}
 .botones-carta{display:flex;gap:8px;margin-top:10px}.botones-carta>*{flex:1;margin:0!important}
 .para-quien{font-size:.82rem;margin-bottom:6px}
+.responder{display:block;margin:10px 0 0 auto;font-size:.78rem;font-weight:800;color:#a8622a;padding:5px 11px;border-radius:99px;border:1px dashed #d9a441;background:rgba(255,255,255,.5)}
+.con-resp{background:#fff8ea;border-radius:14px;padding:12px;margin-bottom:12px;color:var(--tinta);box-shadow:0 8px 18px rgba(0,0,0,.4);animation:aparecer .35s ease-out}
+.con-resp.recien{box-shadow:0 0 0 3px rgba(242,200,121,.9),0 0 26px rgba(242,200,121,.6)}
+.con-resp .carta-ancha.citada{margin:10px 0 0;box-shadow:0 0 0 1px rgba(120,80,40,.18),0 3px 8px rgba(0,0,0,.18);animation:none}
+.resp{display:flex;gap:10px;align-items:flex-start}
+.resp>div{min-width:0}
+.resp b{font-family:'IM Fell English',serif;font-weight:400;font-size:1.05rem}
+.resp-texto{font-family:'Patrick Hand',cursive;font-size:1.22rem;line-height:1.3;color:#2b1c10;white-space:pre-wrap;overflow-wrap:anywhere}
+.resp-post{margin-top:8px}
+.cita-interior{margin-top:8px;padding:2px 12px 10px;border-radius:10px;box-shadow:0 0 0 1px rgba(120,80,40,.18),0 3px 8px rgba(0,0,0,.15)}
 /* ---------- Reacciones */
 .reac-fila{position:relative;display:flex;align-items:center;gap:8px;margin-top:10px;min-height:4px}
 .reac-res{display:inline-flex;align-items:center;padding:3px 9px 3px 4px;border-radius:99px;background:rgba(255,255,255,.75);border:0;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:.82rem;color:var(--tinta)}
@@ -197,6 +207,7 @@ button.chip{cursor:pointer}.chip.mas{background:rgba(242,200,121,.25)}
 .post-c{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit}
 .post-c .q{min-width:0;font-size:.9rem}
 .post-c .q b{font-family:'IM Fell English',serif;font-weight:400;font-size:1.1rem}
+.post-c .q .meta b{font-family:Nunito,sans-serif;font-weight:800;font-size:.78rem}
 .regalo-post{display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.55);font-size:.8rem}
 .regalo-post .dib{display:block;width:42px;height:42px;flex:0 0 42px}.regalo-post b{display:block;font-size:.86rem}.regalo-post span{color:var(--tinta2);font-family:'Cormorant Garamond',serif;font-style:italic;font-size:.98rem}
 /* ---------- Enviar */
@@ -721,8 +732,11 @@ function reacHTML(c) {
   return `<div class="reac-fila" data-reac="${c.id}">${r.n ? `<button type="button" class="reac-res" data-quien="${c.id}" aria-label="Ver quién reaccionó">${r.top.map((x) => `<i>${x}</i>`).join('')}<b>${r.n}</b></button>` : ''}
     ${c.puedo_reaccionar ? `<button type="button" class="reac-btn ${r.mia ? 'hecha' : ''}" data-reaccionar="${c.id}">${r.mia ? r.mia + ' Reaccionaste' : '🙂 Reaccionar'}</button>` : ''}</div>`;
 }
-function cartaHTML(c, recien) {
-  S.cartas.set(c.id, c);
+// La respuesta de quien recibió la carta: sale encima, como citar un tweet
+const respHTML = (c, quien) => c.respuesta && quien ? `<div class="resp">${av(quien, 's')}<div><b>${esc(quien.nombre)}</b><div class="resp-texto">${esc(c.respuesta)}</div></div></div>` : '';
+function cartaHTML(c, recien, quien, mia) {
+  if (!c._citada) S.cartas.set(c.id, c);
+  if (c.respuesta && quien) return `<div class="con-resp ${recien ? 'recien' : ''}" data-con-resp="${c.id}">${respHTML(c, quien)}${cartaHTML({ ...c, respuesta: null, _citada: true }, false, null, mia).replace('class="carta-ancha', 'class="carta-ancha citada')}</div>`;
   const r = c.regalo ? regaloDe(c.regalo) : null;
   const de = c.anonimo || !c.de ? '🤫 anónima' : `de <button type="button" class="de-link" data-ir="#persona/${c.de.id}">${esc(c.de.nombre)}</button>`;
   return `<article class="carta-ancha ${recien ? 'recien' : ''}" data-carta="${c.id}" style="background:${PAPELES[c.papel] || PAPELES.pergamino}">
@@ -731,7 +745,8 @@ function cartaHTML(c, recien) {
     <div class="mano">${esc(c.nota)}</div>
     ${c.musica ? `<div class="musica">${reproductor(c.musica)}</div>` : ''}
     ${c.lechuza ? `<div class="traida">🦉 La trajo <b>${esc(c.lechuza.nombre)}</b></div>` : ''}
-    ${reacHTML(c)}</article>`;
+    ${reacHTML(c)}
+    ${mia ? `<button type="button" class="responder" data-responder="${c.id}">💬 ${S.cartas.get(c.id)?.respuesta ? 'Editar mi respuesta' : 'Responder'}</button>` : ''}</article>`;
 }
 function especialHTML(it, recien) {
   return `<article class="carta-ancha dorada ${recien ? 'recien' : ''}">
@@ -751,7 +766,7 @@ function itemBuzon(it, recien) {
   if (!it.abierta) return sobreHTML(it);
   if (it.tipo === 'especial') return especialHTML(it, recien);
   if (it.tipo === 'finite') return finiteHTML(it, recien);
-  return cartaHTML(it, recien);
+  return cartaHTML(it, recien, S.e.yo, true);
 }
 
 // ---------- Reacciones
@@ -1025,8 +1040,28 @@ function vistaBuzon(recienId) {
       const nuevo = $('.recien'); if (nuevo) nuevo.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }).finally(() => b.classList.remove('abriendo'));
   });
+  $$('[data-responder]').forEach((b) => b.onclick = () => responderCarta(S.cartas.get(+b.dataset.responder)));
   $$('[data-especial]').forEach((b) => b.onclick = () => responderEspecial(+b.dataset.especial, b.dataset.si === '1', b));
   $$('[data-finite]').forEach((b) => b.onclick = () => responderFinite(+b.dataset.finite, b.dataset.si === '1', b));
+}
+
+function responderCarta(c) {
+  if (!c) return;
+  const v = hoja(`<h3 class="titulo-hoja">${c.respuesta ? 'Tu respuesta' : 'Responder a esta carta'}</h3>
+    <p class="texto-hoja">Lo que escribas sale encima de la carta, con tu nombre, en tu buzón y en el Correo del día. ${c.anonimo ? 'Quien la mandó sigue siendo anónimo.' : ''}</p>
+    <textarea class="caja mano" id="resp" maxlength="200" placeholder="Ej.: ¡Muchas gracias! ❤️" style="background-color:#fffaf0">${esc(c.respuesta || '')}</textarea>
+    <button type="button" class="volar" data-ok>💬 Guardar respuesta</button>
+    ${c.respuesta ? '<button type="button" class="btn-sec" data-quitar>Quitar mi respuesta</button>' : '<button type="button" class="btn-sec" data-no>Cancelar</button>'}`);
+  $('#resp', v).focus();
+  const cerrarHoja = () => v.remove();
+  const guardarR = (texto, b) => ocupado(b, async () => {
+    await accion({ accion: 'responder', carta: c.id, texto }, texto ? 'Respuesta guardada 💬' : 'Respuesta quitada');
+    cerrarHoja(); vistaBuzon('carta:' + c.id);
+    const el = $('.recien'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('[data-ok]', v).onclick = (e) => { const t = $('#resp', v).value.trim(); if (!t) return toast('Escribe tu respuesta', true); guardarR(t, e.currentTarget); };
+  const q = $('[data-quitar]', v); if (q) q.onclick = (e) => guardarR('', e.currentTarget);
+  const n = $('[data-no]', v); if (n) n.onclick = cerrarHoja;
 }
 
 // ====================================================================== 📜 Correo del día
@@ -1043,12 +1078,14 @@ async function vistaCorreo() {
 function postHTML(c) {
   S.cartas.set(c.id, c);
   const r = c.regalo ? regaloDe(c.regalo) : null;
-  return `<article class="post" style="background:${PAPELES[c.papel] || PAPELES.pergamino}">
+  return `<article class="post" style="background:${c.respuesta ? '#fff8ea' : PAPELES[c.papel] || PAPELES.pergamino}">
     <button type="button" class="post-c" data-ir="#persona/${c.para.id}">${av(c.para, 'm')}<div class="q"><b>${esc(c.para.nombre)}</b> ${c.para.estado ? `<span class="estado">${esc(c.para.estado)}</span>` : ''}
-      <div class="meta">recibió ${c.anonimo || !c.de ? 'una <b>lechuza anónima</b>' : `una lechuza de <b>${esc(c.de.nombre)}</b>`} · ${hace(c.abierta)}</div></div></button>
-    <div class="mano">${esc(c.nota)}</div>
-    ${r ? `<div class="regalo-post">${dib(r.id)}<div><b>${esc(r.n)}</b><span>${esc(r.d)}</span></div></div>` : ''}
-    ${c.musica ? `<div class="musica">${reproductor(c.musica)}</div>` : ''}
+      <div class="meta">${c.respuesta ? 'respondió' : 'recibió'} ${c.anonimo || !c.de ? 'una <b>lechuza anónima</b>' : `una lechuza de <b>${esc(c.de.nombre)}</b>`} · ${hace(c.respuesta ? c.respondida : c.abierta)}</div></div></button>
+    ${c.respuesta ? `<div class="resp-texto resp-post">${esc(c.respuesta)}</div>` : ''}
+    <div class="${c.respuesta ? 'cita-interior' : ''}" ${c.respuesta ? `style="background:${PAPELES[c.papel] || PAPELES.pergamino}"` : ''}>
+      <div class="mano">${esc(c.nota)}</div>
+      ${r ? `<div class="regalo-post">${dib(r.id)}<div><b>${esc(r.n)}</b><span>${esc(r.d)}</span></div></div>` : ''}
+      ${c.musica ? `<div class="musica">${reproductor(c.musica)}</div>` : ''}</div>
     ${reacHTML(c)}</article>`;
 }
 
@@ -1090,7 +1127,7 @@ async function vistaPersona(id, previa) {
     ${puedePedir ? '<button type="button" class="btn-noche" data-pedir>⭐ Pedirle ser mi persona especial</button>' : ''}
     <div class="cinta">📬 Su buzón</div>
     ${!d.publico ? '<div class="privado">📪 Su buzón es privado</div>'
-      : d.cartas.length ? d.cartas.map((c) => cartaHTML(c)).join('') : '<div class="vacio"><i>🦉</i>Todavía no tiene cartas abiertas.</div>'}`;
+      : d.cartas.length ? d.cartas.map((c) => cartaHTML(c, false, p)).join('') : '<div class="vacio"><i>🦉</i>Todavía no tiene cartas abiertas.</div>'}`;
   llenarPolaroids(app, p);
   const pedir = $('[data-pedir]'); if (pedir) pedir.onclick = () => pedirEspecial(p);
   const menu = $('[data-menu]'); if (menu) menu.onclick = () => menuPersona(p, d.lo_bloquee);
