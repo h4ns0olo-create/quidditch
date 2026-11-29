@@ -405,6 +405,14 @@ begin
       delete from lech_sesiones where persona_id = (p->>'persona')::bigint;
     elsif accion = 'admin_borrar' then
       delete from lech_personas where id = (p->>'persona')::bigint;
+    elsif accion = 'admin_anuncio' then      -- 📣 poner (o quitar, con texto vacío) el anuncio del castillo
+      if nullif(trim(coalesce(p->>'texto', '')), '') is null then
+        delete from lech_config where clave = 'anuncio';
+      else
+        insert into lech_config (clave, valor)
+        values ('anuncio', jsonb_build_object('titulo', left(trim(coalesce(p->>'titulo', '')), 60), 'texto', left(trim(p->>'texto'), 600), 'creado', now())::text)
+        on conflict (clave) do update set valor = excluded.valor;
+      end if;
     elsif accion <> 'admin_panel' then
       raise exception 'Acción desconocida';
     end if;
@@ -414,7 +422,8 @@ begin
           'recibidas', (select count(*) from lech_cartas where para = x.id),
           'mandadas', (select count(*) from lech_cartas where de = x.id)) order by x.nombre) from lech_personas x), '[]'),
       'cartas', (select count(*) from lech_cartas),
-      'hoy', (select count(*) from lech_cartas where (creada at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()));
+      'hoy', (select count(*) from lech_cartas where (creada at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()),
+      'anuncio', (select valor::jsonb from lech_config where clave = 'anuncio'));
   end if;
 
   -- ======== Con cuenta: a partir de aquí hace falta el token
@@ -448,6 +457,9 @@ begin
                      where (d.buzon_publico or c.para = me) and c.abierta is not null
                        and ((c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()
                             or (c.respondida at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy())), '[]');
+
+  elsif accion = 'anuncio' then               -- 📣 el anuncio del castillo (o null si no hay)
+    return (select valor::jsonb from lech_config where clave = 'anuncio');
 
   elsif accion = 'cumples' then               -- 🎂 quién cumple años hoy (hora Argentina), menos yo
     return coalesce((select jsonb_agg(lech_mini(x.id) || jsonb_build_object('me_bloqueo', lech_bloqueo(x.id, me)) order by x.nombre_norm)

@@ -37,6 +37,7 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 - **Cumpleaños** (opcional, sin el año). Ese día sale un pastelito en el buzón, en la lista de Enviar y arriba del Correo del día, para que todos le escriban.
 - **Tu sello.** En Ajustes eliges el dibujo y el color de la cera que cierra tus cartas. Las anónimas salen siempre con el sello de siempre.
 - **Invitar a alguien.** En Ajustes hay un link tuyo: quien lo abre ve un sobre con tu nombre que se abre y le invita a crear su perfil.
+- **Temporadas.** Lo que cae del cielo cambia solo: nieve en diciembre, corazones en febrero, hojas y calabazas en octubre, y plumas el resto del año.
 - **⭐ Persona especial.** Es tu persona favorita del castillo: se pide desde su buzón y la otra persona acepta.
 - **🪄 Finite Incantatem.** Para dejar de ser persona especial tienen que firmar las dos personas. La estrella vuelve al cielo de Hogwarts.
 - **🚫 Bloquear** (con los tres puntitos ⋯ del buzón de alguien). Esa persona ya no puede mandarte lechuzas ni reaccionar a tus cartas, pero sí puede ver tu buzón. No se le avisa.
@@ -48,6 +49,7 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 Entra a la página con **`#admin`** al final de la dirección (por ejemplo `https://la-lechuceria.netlify.app/#admin`) y pon tu clave de administración.
 
 Desde ahí puedes:
+- **Poner un anuncio del castillo.** Sale arriba del Correo del día para todos, hasta que lo quites. Si no hay anuncio, no sale nada.
 - **Cambiarle el PIN** a alguien que lo olvidó.
 - **Borrar un perfil.** Nadie puede borrar el suyo solo: te lo tienen que pedir a ti.
 

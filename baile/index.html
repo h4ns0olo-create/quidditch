@@ -210,6 +210,20 @@ button.chip{cursor:pointer}.chip.mas{background:rgba(242,200,121,.25)}
 @keyframes saleCarta{to{transform:translateY(-64%)}}
 @keyframes quitaSello{to{opacity:0;transform:scale(1.5)}}
 @media (prefers-reduced-motion:reduce){.sobre-inv .carta-inv{animation-duration:.01s}.sobre-inv .solapa{animation-duration:.01s}}
+.anuncio{position:relative;margin:0 0 14px;padding:16px 16px 12px;border-radius:6px;color:var(--tinta);
+  background:radial-gradient(ellipse at 20% 0%,rgba(255,255,255,.6),transparent 55%),radial-gradient(ellipse at 100% 100%,rgba(160,110,50,.18),transparent 60%),linear-gradient(180deg,#f8efdb,#ecdcb8);
+  box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 0 0 1px rgba(120,80,40,.18),inset 0 0 22px rgba(150,100,40,.18)}
+.anuncio:before{content:"";position:absolute;inset:5px;border:1px solid rgba(120,80,40,.3);border-radius:3px;pointer-events:none}
+.anuncio .sello-anuncio{left:auto;right:12px;top:-12px;margin:0;width:42px;height:42px}
+.anuncio-cab{font-family:'IM Fell English SC',serif;color:var(--lacre);font-size:.95rem;letter-spacing:.06em}
+.anuncio-titulo{font-family:'IM Fell English',serif;font-weight:400;font-size:1.45rem;line-height:1.15;margin:4px 0 2px;padding-right:30px}
+.anuncio-texto{font-size:.95rem;line-height:1.45;margin:6px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.anuncio-pie{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1rem;color:var(--tinta2);text-align:right}
+.panel .anuncio{margin:6px 0 8px}
+body[data-temporada=nieve] .pluma{opacity:.85;width:16px;height:16px}
+body[data-temporada=corazones] .pluma{opacity:.75;width:20px;height:20px}
+body[data-temporada=otono] .pluma{opacity:.85;width:24px;height:24px}
+body[data-temporada=nieve] .pluma svg{animation-duration:5s}
 /* ---------- Reacciones */
 .reac-fila{position:relative;display:flex;align-items:center;gap:8px;margin-top:10px;min-height:4px}
 .reac-res{display:inline-flex;align-items:center;padding:3px 9px 3px 4px;border-radius:99px;background:rgba(255,255,255,.75);border:0;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:.82rem;color:var(--tinta)}
@@ -539,8 +553,23 @@ const lechuzaSvg = (cuerpo, panza, ojos = '#e09a3a') => `<svg viewBox="0 0 60 60
   <circle cx="23" cy="30.5" r="4" fill="${ojos}"/><circle cx="37" cy="30.5" r="4" fill="${ojos}"/><circle cx="23" cy="30.8" r="2.3" fill="#22150b"/><circle cx="37" cy="30.8" r="2.3" fill="#22150b"/>
   <path d="M28 36h4l-2 3.5Z" fill="#e3a23a"/></svg>`;
 const owl = (c) => { const k = COLORES_LECHUZA[c] || COLORES_LECHUZA.canela; return lechuzaSvg(k[0], k[1]); };
-$('#cielo').innerHTML = `<div class="luna"></div>${TORRE}<div class="motas"></div><div class="plumas">${Array.from({ length: 6 }, (_, k) =>
-  `<span class="pluma" style="left:${8 + k * 15 + (k % 2) * 6}%;--d:${11 + (k * 3) % 7}s;--r:-${(k * 2.3).toFixed(1)}s;--x:${k % 2 ? 40 : -40}px;--g:${k % 2 ? 260 : -240}deg;transform:scale(${0.6 + (k % 3) * 0.2})">${PLUMA}</span>`).join('')}</div>`;
+// 🍂 Temporadas: lo que cae del cielo cambia solo según el mes (hora Argentina)
+const COPO = `<svg viewBox="0 0 24 24"><g stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/><path d="M9.5 3.5 12 5.5l2.5-2M9.5 20.5 12 18.5l2.5 2M4 10.2l3 .3.6-3M20 13.8l-3-.3-.6 3M4 13.8l3-.3.6 3M20 10.2l-3 .3-.6-3"/></g></svg>`;
+const CORAZON = `<svg viewBox="0 0 24 24"><path d="M12 21C5 16 2.5 12.3 2.5 9 2.5 6.2 4.7 4 7.4 4c1.9 0 3.5 1 4.6 2.6C13.1 5 14.7 4 16.6 4c2.7 0 4.9 2.2 4.9 5 0 3.3-2.5 7-9.5 12Z" fill="#f28fb0"/><path d="M7 7.5c-1 .4-1.6 1.3-1.7 2.4" stroke="#ffd6e4" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`;
+const HOJA = `<svg viewBox="0 0 24 24"><path d="M12 2c2 3 6 3.5 8 3-1 3 .5 6 2 8-3 .5-5 3-5.5 6-2-1.5-3.5-2-4.5-1-1-1-2.5-.5-4.5 1C7 16 5 13.5 2 13c1.5-2 3-5 2-8 2 .5 6 0 8-3Z" fill="#d9772f"/><path d="M12 22V7" stroke="#8a3f12" stroke-width="1.1"/></svg>`;
+const CALABAZA = `<svg viewBox="0 0 24 24"><path d="M12 6c1-2.5 2.5-3.5 4-3.5" stroke="#4f7a2e" stroke-width="1.8" fill="none" stroke-linecap="round"/><ellipse cx="12" cy="14" rx="9.5" ry="7.5" fill="#e8822a"/><path d="M12 6.5c-2.5 2-2.5 13 0 15M12 6.5c2.5 2 2.5 13 0 15M6 8.5c-2.5 3-2.5 8 0 11M18 8.5c2.5 3 2.5 8 0 11" stroke="#c4621a" stroke-width="1" fill="none"/></svg>`;
+function temporada() {
+  const pedida = new URLSearchParams(location.search).get('temporada');   // para ver cómo queda: ?temporada=nieve
+  if (['nieve', 'corazones', 'otono', 'plumas'].includes(pedida)) return pedida;
+  const mes = +new Date().toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires', month: 'numeric' });
+  return mes === 12 ? 'nieve' : mes === 2 ? 'corazones' : mes === 10 ? 'otono' : 'plumas';
+}
+const TEMPORADA = temporada();
+const queCae = (k) => ({ nieve: COPO, corazones: CORAZON, otono: k % 3 === 1 ? CALABAZA : HOJA }[TEMPORADA] || PLUMA);
+const cuantos = TEMPORADA === 'nieve' ? 14 : TEMPORADA === 'plumas' ? 6 : 9;
+document.body.dataset.temporada = TEMPORADA;
+$('#cielo').innerHTML = `<div class="luna"></div>${TORRE}<div class="motas"></div><div class="plumas">${Array.from({ length: cuantos }, (_, k) =>
+  `<span class="pluma" style="left:${(4 + k * (92 / cuantos) + (k % 2) * 4).toFixed(1)}%;--d:${11 + (k * 3) % 7}s;--r:-${(k * 2.3).toFixed(1)}s;--x:${k % 2 ? 40 : -40}px;--g:${k % 2 ? 260 : -240}deg;transform:scale(${0.6 + (k % 3) * 0.2})">${queCae(k)}</span>`).join('')}</div>`;
 const cabecera = () => `<div class="cabecera">${LOGO}<div class="marca">La Lechucería<small>Torre de las lechuzas</small></div></div>`;
 function av(p, t = 's') {
   if (!p) return `<span class="av ${t} anon">🤫</span>`;
@@ -1178,16 +1207,25 @@ async function vistaCorreo() {
   const titulo = `<h2 class="seccion">Correo del día</h2><p class="seccion-sub">Lo que trajeron las lechuzas hoy</p>`;
   cargandoEn(titulo);
   let lista;
-  let cumples = [];
-  try { [lista, cumples] = await Promise.all([api({ accion: 'correo', token: S.token }), api({ accion: 'cumples', token: S.token })]); } catch (e) { app.innerHTML = cabecera() + titulo + `<div class="vacio">${esc(e.message)}</div>`; return; }
+  let cumples = [], anuncio = null;
+  try { [lista, cumples, anuncio] = await Promise.all([api({ accion: 'correo', token: S.token }), api({ accion: 'cumples', token: S.token }), api({ accion: 'anuncio', token: S.token })]); } catch (e) { app.innerHTML = cabecera() + titulo + `<div class="vacio">${esc(e.message)}</div>`; return; }
   if (!location.hash.startsWith('#correo')) return;
   S.cartas.clear();
   const yo = S.e.yo;
-  const tortas = (yo.cumple_hoy ? `<div class="cumple-hoy grande">🎂 ¡Feliz cumpleaños, ${esc(corto(yo.nombre))}!<small>Hoy tu nombre sale aquí para que todos te escriban</small></div>` : '')
+  const tortas = anuncioHTML(anuncio) + (yo.cumple_hoy ? `<div class="cumple-hoy grande">🎂 ¡Feliz cumpleaños, ${esc(corto(yo.nombre))}!<small>Hoy tu nombre sale aquí para que todos te escriban</small></div>` : '')
     + (cumples.length ? `<div class="cinta">🎂 Hoy cumplen años</div>${cumples.map((p) => `<div class="fila-p cumple-fila"><button type="button" class="quien" data-ir="#persona/${p.id}">${av(p, 's')}<div><b>${esc(p.nombre)}</b><div class="meta">¡Mándale una lechuza por su cumple!</div></div></button>
         ${p.me_bloqueo ? '' : `<button type="button" class="lech-btn" data-ir="#escribir/${p.id}" aria-label="Escribirle a ${esc(p.nombre)}">🦉</button>`}</div>`).join('')}<div class="cinta">📜 Las lechuzas de hoy</div>` : '');
   app.innerHTML = cabecera() + titulo + tortas + (lista.length ? lista.map(postHTML).join('')
     : '<div class="vacio"><i>📜</i>Todavía no hay correo hoy.<br>Cuando alguien abra una lechuza (tú también), aparecerá aquí hasta la medianoche (hora Argentina).</div>');
+}
+// 📣 El anuncio del castillo (solo si la administración puso uno)
+function anuncioHTML(a) {
+  if (!a || !a.texto) return '';
+  return `<article class="anuncio" aria-label="Aviso del castillo">${selloHTML('lechuza:dorado', 'sello-anuncio')}
+    <div class="anuncio-cab">📣 Aviso del castillo</div>
+    ${a.titulo ? `<h3 class="anuncio-titulo">${esc(a.titulo)}</h3>` : ''}
+    <p class="anuncio-texto">${esc(a.texto)}</p>
+    <div class="anuncio-pie">La administración · ${hace(a.creado)}</div></article>`;
 }
 function postHTML(c) {
   S.cartas.set(c.id, c);
@@ -1605,9 +1643,26 @@ async function cargarAdmin(p) {
 }
 function pintarAdmin(d) {
   app.innerHTML = `${cabecera()}<h2 class="seccion">Administración</h2><p class="seccion-sub">${d.personas.length} personas · ${d.cartas} cartas (${d.hoy} hoy)</p>
+    <div class="panel"><h4>📣 Anuncio del castillo</h4>
+      ${d.anuncio ? `<p class="texto-hoja chico" style="text-align:left;margin:0 0 6px">Así lo ven todos, arriba del Correo del día:</p>${anuncioHTML(d.anuncio)}
+        <button type="button" class="btn-sec" data-quitar-anuncio>Quitar el anuncio</button>`
+        : '<p class="texto-hoja chico" style="text-align:left;margin:0">Ahora no hay ningún anuncio. Si escribes uno, saldrá arriba del Correo del día para todos.</p>'}
+      <label class="campo" for="an-t">Título <span class="opc">(opcional)</span></label><input class="caja" id="an-t" maxlength="60" placeholder="Ej.: Rol en el Gran Comedor">
+      <label class="campo" for="an-x">Anuncio</label><textarea class="caja" id="an-x" maxlength="600" rows="3" placeholder="Ej.: Este sábado a las 21 h (Argentina) hacemos rol en el Gran Comedor. ¡Los esperamos!"></textarea>
+      <button type="button" class="volar" data-publicar>${d.anuncio ? 'Publicar (reemplaza al de ahora)' : 'Publicar anuncio'}</button></div>
     <div class="panel">${d.personas.map((x) => `<div class="adm-fila">${av(x, 's')}<div><b>${esc(x.nombre)}</b>${esc(x.casa)} · recibió ${x.recibidas} · mandó ${x.mandadas}${x.especial ? ' · ⭐ ' + esc(x.especial) : ''}</div>
       <button type="button" data-pin="${x.id}">PIN</button><button type="button" data-borrar="${x.id}">Borrar</button></div>`).join('') || 'Todavía no hay nadie.'}</div>
     <button type="button" class="btn-noche" onclick="location.hash=''">Salir de administración</button>`;
+  $('[data-publicar]').onclick = () => {
+    const texto = $('#an-x').value.trim();
+    if (!texto) return toast('Escribe el anuncio', true);
+    cargarAdmin({ accion: 'admin_anuncio', titulo: $('#an-t').value.trim(), texto }).then(() => toast('Anuncio publicado 📣'));
+  };
+  const quitarA = $('[data-quitar-anuncio]');
+  if (quitarA) quitarA.onclick = async () => {
+    if (await confirmar({ icono: '📣', titulo: '¿Quitar el anuncio?', texto: '<p class="texto-hoja">Dejará de salir en el Correo del día.</p>', si: 'Quitarlo' }))
+      cargarAdmin({ accion: 'admin_anuncio', texto: '' }).then(() => toast('Anuncio quitado'));
+  };
   $$('[data-pin]').forEach((b) => b.onclick = () => {
     const x = d.personas.find((y) => y.id === +b.dataset.pin);
     const pin = prompt(`PIN nuevo para ${x.nombre} (4 números):`);
