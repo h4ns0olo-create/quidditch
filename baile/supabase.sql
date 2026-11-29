@@ -297,7 +297,6 @@ declare
   casas text[] := array['Gryffindor', 'Slytherin', 'Ravenclaw', 'Hufflepuff', 'Profesorado'];
   papeles text[] := array['pergamino', 'rosa', 'lavanda', 'menta', 'celeste'];
   colores text[] := array['nieve', 'canela', 'gris', 'noche', 'dorada', 'rosa'];
-  emojis text[] := array['❤️', '😂', '✨', '🥺', '🔥', '👏', '🦉'];
 begin
   perform pg_advisory_xact_lock(424242);   -- una petición a la vez: así nadie queda con dos personas especiales
 
@@ -500,7 +499,8 @@ begin
     if nullif(p->>'emoji', '') is null then
       delete from lech_reacciones where carta_id = (p->>'carta')::bigint and persona_id = me;
     else
-      if not (p->>'emoji' = any (emojis)) then raise exception 'Elige uno de los emojis'; end if;
+      -- cualquier emoji (uno solo): nada de letras, números ni espacios
+      if char_length(p->>'emoji') > 12 or p->>'emoji' ~ '[[:alnum:][:space:]<>&"''`\\]' then raise exception 'Elige un emoji'; end if;
       insert into lech_reacciones (carta_id, persona_id, emoji) values ((p->>'carta')::bigint, me, p->>'emoji')
       on conflict (carta_id, persona_id) do update set emoji = excluded.emoji, creada = now();
     end if;

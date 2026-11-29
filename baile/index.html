@@ -202,6 +202,9 @@ button.chip{cursor:pointer}.chip.mas{background:rgba(242,200,121,.25)}
 .pest-reac button[aria-pressed=true]{background:#fbe3b0;border-color:#d9a441}
 .fila-reac{display:flex;align-items:center;gap:10px;padding:7px 0;border:0;border-top:1px solid rgba(120,80,40,.15);background:none;width:100%;text-align:left;color:var(--tinta)}
 .fila-reac b{font-family:'IM Fell English',serif;font-weight:400;font-size:1.05rem}.fila-reac span{margin-left:auto;font-size:1.3rem}
+.picker{flex-wrap:wrap;max-width:min(92vw,340px);border-radius:22px;justify-content:center}
+.picker .mas-emoji{font-size:1.2rem;font-weight:800;color:#a8622a;background:#fbe3b0}
+.emoji-caja{font-size:2.6rem;text-align:center;padding:8px}
 /* ---------- Correo del día */
 .post{position:relative;border-radius:12px;padding:12px;margin-bottom:12px;color:var(--tinta);box-shadow:0 8px 18px rgba(0,0,0,.4)}
 .post-c{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit}
@@ -729,8 +732,8 @@ function sobreHTML(it) {
 }
 function reacHTML(c) {
   const r = c.reac || { top: [], n: 0, mia: null };
-  return `<div class="reac-fila" data-reac="${c.id}">${r.n ? `<button type="button" class="reac-res" data-quien="${c.id}" aria-label="Ver quién reaccionó">${r.top.map((x) => `<i>${x}</i>`).join('')}<b>${r.n}</b></button>` : ''}
-    ${c.puedo_reaccionar ? `<button type="button" class="reac-btn ${r.mia ? 'hecha' : ''}" data-reaccionar="${c.id}">${r.mia ? r.mia + ' Reaccionaste' : '🙂 Reaccionar'}</button>` : ''}</div>`;
+  return `<div class="reac-fila" data-reac="${c.id}">${r.n ? `<button type="button" class="reac-res" data-quien="${c.id}" aria-label="Ver quién reaccionó">${r.top.map((x) => `<i>${esc(x)}</i>`).join('')}<b>${r.n}</b></button>` : ''}
+    ${c.puedo_reaccionar ? `<button type="button" class="reac-btn ${r.mia ? 'hecha' : ''}" data-reaccionar="${c.id}">${r.mia ? esc(r.mia) + ' Reaccionaste' : '🙂 Reaccionar'}</button>` : ''}</div>`;
 }
 // La respuesta de quien recibió la carta: sale encima, como citar un tweet
 const respHTML = (c, quien) => c.respuesta && quien ? `<div class="resp">${av(quien, 's')}<div><b>${esc(quien.nombre)}</b><div class="resp-texto">${esc(c.respuesta)}</div></div></div>` : '';
@@ -770,6 +773,33 @@ function itemBuzon(it, recien) {
 }
 
 // ---------- Reacciones
+// ¿Es un solo emoji? (cualquiera del teclado del celular)
+function unEmoji(t) {
+  t = String(t || '').trim(); if (!t) return '';
+  const partes = 'Segmenter' in Intl ? [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment(t)].map((x) => x.segment) : [...t];
+  const e = partes[0];
+  return partes.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(e) && !/[\p{L}\p{N}\s]/u.test(e.replace(/[\u200d\ufe0f\u20e3]/g, '')) ? e : '';
+}
+const emojisRecientes = () => { try { return JSON.parse(leer('lech_emojis') || '[]').filter((x) => !EMOJIS.includes(x)).slice(0, 4); } catch (e) { return []; } };
+async function ponerReaccion(c, emoji) {
+  return ocupado(null, async () => {
+    await api({ accion: 'reaccionar', token: S.token, carta: c.id, emoji });
+    if (emoji && !EMOJIS.includes(emoji)) guardar('lech_emojis', JSON.stringify([emoji, ...emojisRecientes().filter((x) => x !== emoji)].slice(0, 4)));
+    c.reac = resumenReac(await api({ accion: 'reacciones', token: S.token, carta: c.id }));
+    $$(`[data-reac="${c.id}"]`).forEach((f) => (f.outerHTML = reacHTML(c)));
+  });
+}
+function otroEmoji(c) {
+  const v = hoja(`<h3 class="titulo-hoja">Elige tu emoji</h3>
+    <p class="texto-hoja">Toca el cuadrito y elige el emoji que quieras con el teclado de tu celular.</p>
+    <input class="caja emoji-caja" id="emo" autocomplete="off" aria-label="Tu emoji" placeholder="😊">
+    <button type="button" class="volar" data-ok>Reaccionar</button><button type="button" class="btn-sec" data-no>Cancelar</button>`);
+  const inp = $('#emo', v); inp.focus();
+  inp.oninput = () => { const e = unEmoji(inp.value) || unEmoji([...inp.value].slice(-2).join('')) || unEmoji([...inp.value].slice(-1).join('')); if (e && e !== inp.value) inp.value = e; };
+  const cerrarHoja = () => v.remove();
+  $('[data-no]', v).onclick = cerrarHoja;
+  $('[data-ok]', v).onclick = () => { const e = unEmoji(inp.value); if (!e) return toast('Pon un solo emoji 🙂', true); cerrarHoja(); ponerReaccion(c, e); };
+}
 function resumenReac(lista) {
   const cuenta = {}; lista.forEach((r) => (cuenta[r.emoji] = (cuenta[r.emoji] || 0) + 1));
   return { top: Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]).slice(0, 3), n: lista.length, mia: (lista.find((r) => r.id === S.e.yo.id) || {}).emoji || null };
@@ -781,17 +811,14 @@ document.addEventListener('click', async (e) => {
   if (b) {
     const id = +b.dataset.reaccionar, c = S.cartas.get(id), fila = b.closest('.reac-fila');
     const p = document.createElement('div'); p.className = 'picker'; p.setAttribute('role', 'menu');
-    p.innerHTML = EMOJIS.map((x) => `<button type="button" class="${c?.reac?.mia === x ? 'mia' : ''}" data-emoji="${x}" aria-label="Reaccionar ${x}">${x}</button>`).join('');
+    const mia = c?.reac?.mia;
+    const lista = [...new Set([...EMOJIS, ...emojisRecientes(), ...(mia ? [mia] : [])])];
+    p.innerHTML = lista.map((x) => `<button type="button" class="${mia === x ? 'mia' : ''}" data-emoji="${esc(x)}" aria-label="Reaccionar ${esc(x)}">${esc(x)}</button>`).join('')
+      + '<button type="button" class="mas-emoji" data-mas aria-label="Otro emoji">＋</button>';
     fila.appendChild(p);
-    $$('[data-emoji]', p).forEach((eb) => eb.onclick = (ev) => {
-      ev.stopPropagation(); p.remove();
-      ocupado(null, async () => {
-        const nuevo = c.reac?.mia === eb.dataset.emoji ? '' : eb.dataset.emoji;
-        await api({ accion: 'reaccionar', token: S.token, carta: id, emoji: nuevo });
-        c.reac = resumenReac(await api({ accion: 'reacciones', token: S.token, carta: id }));
-        $$(`[data-reac="${id}"]`).forEach((f) => (f.outerHTML = reacHTML(c)));
-      });
-    });
+    const cerrarPicker = () => p.remove();
+    $$('[data-emoji]', p).forEach((eb) => eb.onclick = (ev) => { ev.stopPropagation(); cerrarPicker(); ponerReaccion(c, c.reac?.mia === eb.dataset.emoji ? '' : eb.dataset.emoji); });
+    $('[data-mas]', p).onclick = (ev) => { ev.stopPropagation(); cerrarPicker(); otroEmoji(c); };
     return;
   }
   const q = e.target.closest('[data-quien]');
@@ -801,9 +828,9 @@ document.addEventListener('click', async (e) => {
     const v = hoja(`<h3 class="titulo-hoja">Reacciones</h3><div class="pest-reac"></div><div class="lista-reac"></div>`);
     const pintar = (f) => {
       $('.pest-reac', v).innerHTML = [['', `Todas ${lista.length}`], ...emojis.map((x) => [x, `${x} ${lista.filter((r) => r.emoji === x).length}`])]
-        .map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === f}">${t}</button>`).join('');
+        .map(([k, t]) => `<button type="button" data-f="${esc(k)}" aria-pressed="${k === f}">${esc(t)}</button>`).join('');
       $('.lista-reac', v).innerHTML = lista.filter((r) => !f || r.emoji === f)
-        .map((r) => `<button type="button" class="fila-reac" data-ir="#persona/${r.id}">${av(r, 's')}<b>${esc(r.nombre)}</b><span>${r.emoji}</span></button>`).join('');
+        .map((r) => `<button type="button" class="fila-reac" data-ir="#persona/${r.id}">${av(r, 's')}<b>${esc(r.nombre)}</b><span>${esc(r.emoji)}</span></button>`).join('');
       $$('[data-f]', v).forEach((x) => x.onclick = () => pintar(x.dataset.f));
       $$('.fila-reac', v).forEach((x) => x.addEventListener('click', () => v.remove()));
     };
