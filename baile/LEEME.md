@@ -30,6 +30,8 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 - **⚙️ Ajustes.** Vista previa de tu buzón, tu lechuza, buzón público o privado, persona especial, lechuzas bloqueadas, cambiar PIN y cerrar sesión.
 
 **Más cosas:**
+- **Las cartas abiertas se ven como papel de verdad**: bordes irregulares, el doblez del sobre, el regalo como estampilla (tócala para verlo en grande) y la firma de quien la manda.
+- **Regalo propio:** además de los regalos de la lista, puedes mandar el tuyo: escribes qué es y subes su foto.
 - **Las cartas** pueden llevar regalo y canción (YouTube desde el minuto que elijas, o Spotify). Se pueden mandar **con tu nombre o anónimas**. Cada persona puede mandar hasta 20 al día.
 - **Responder una carta.** Quien la recibió puede escribir algo encima (por ejemplo "¡Gracias! ❤️"), como citar un tweet. Sale en su buzón y en el Correo del día. Se puede editar o quitar.
 - **Reacciones con emoji.** Hay 7 rápidos y un botón ＋ para elegir cualquier emoji del teclado. Se quedan para siempre y no avisan. Tocándolas ves quién reaccionó y con qué.

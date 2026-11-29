@@ -87,6 +87,8 @@ create table if not exists lech_cartas (                -- 🦉 las lechuzas
 );
 -- 💬 la respuesta de quien recibió la carta (sale encima, como citar un tweet)
 alter table lech_cartas add column if not exists respuesta text, add column if not exists respondida timestamptz;
+-- 🎁 regalo propio: qué es y su foto (ya recortada)
+alter table lech_cartas add column if not exists regalo_titulo text, add column if not exists regalo_foto text;
 create index if not exists lech_cartas_para on lech_cartas (para);
 create index if not exists lech_cartas_abierta on lech_cartas (abierta);
 create table if not exists lech_reacciones (            -- ❤️ reacciones (se quedan para siempre)
@@ -145,7 +147,7 @@ language sql immutable as $$
   select array['ramo_rosas', 'ramo_tulipanes', 'ramo_margaritas', 'ramo_girasoles', 'ramo_lirios', 'rosa',
                'pastel', 'pastel_chocolate', 'tres_leches', 'pastel_fresas', 'pie_limon', 'rana', 'grajeas',
                'lechuza', 'gato', 'conejo', 'crup', 'micropuff', 'hipogrifo', 'fenix',
-               'snitch', 'copo', 'amortentia']
+               'snitch', 'copo', 'amortentia', 'propio']
 $$;
 
 create or replace function lech_norm(t text) returns text
@@ -240,6 +242,8 @@ language sql stable set search_path = public as $$
                                                   from lech_personas where id = c.de) end,
     'nota', case when c.abierta is not null then c.nota end,
     'regalo', case when c.abierta is not null then c.regalo end,
+    'regalo_titulo', case when c.abierta is not null then c.regalo_titulo end,
+    'regalo_foto', case when c.abierta is not null then c.regalo_foto end,
     'musica', case when c.abierta is not null then c.musica end,
     'reac', case when c.abierta is not null then lech_reac(c.id, me) end,
     'respuesta', case when c.abierta is not null then c.respuesta end, 'respondida', c.respondida,
@@ -542,12 +546,18 @@ begin
     if length(trim(coalesce(p->>'nota', ''))) < 1 then raise exception 'Escribe tu carta'; end if;
     if not (coalesce(p->>'papel', '') = any (papeles)) then raise exception 'Elige el papel de la carta'; end if;
     if nullif(p->>'regalo', '') is not null and not (p->>'regalo' = any (lech_regalos())) then raise exception 'Ese regalo no existe'; end if;
+    if p->>'regalo' = 'propio' then
+      if length(trim(coalesce(p->>'regalo_titulo', ''))) < 2 then raise exception 'Escribe qué es tu regalo'; end if;
+      if not lech_foto_valida(p->>'regalo_foto', 300000) then raise exception 'Sube la foto de tu regalo'; end if;
+    end if;
     if (select count(*) from lech_cartas where de = me and creada > now() - interval '1 day') >= 20 then
       raise exception 'Tu lechuza está agotada: ya mandaste 20 cartas hoy 🦉 Mañana puedes mandar más.';
     end if;
-    insert into lech_cartas (de, para, papel, nota, regalo, musica, anonimo)
+    insert into lech_cartas (de, para, papel, nota, regalo, musica, anonimo, regalo_titulo, regalo_foto)
     values (me, otro, p->>'papel', left(trim(p->>'nota'), 600), nullif(p->>'regalo', ''), lech_musica(p->>'musica'),
-            coalesce((p->>'anonimo')::boolean, false));
+            coalesce((p->>'anonimo')::boolean, false),
+            case when p->>'regalo' = 'propio' then left(trim(p->>'regalo_titulo'), 40) end,
+            case when p->>'regalo' = 'propio' then p->>'regalo_foto' end);
 
   elsif accion = 'responder' then             -- 💬 responder una carta que recibí (texto vacío = quitar la respuesta)
     v := nullif(left(trim(coalesce(p->>'texto', '')), 200), '');
