@@ -186,6 +186,30 @@ button.chip{cursor:pointer}.chip.mas{background:rgba(242,200,121,.25)}
 .resp-texto{font-family:'Patrick Hand',cursive;font-size:1.22rem;line-height:1.3;color:#2b1c10;white-space:pre-wrap;overflow-wrap:anywhere}
 .resp-post{margin-top:8px}
 .cita-interior{margin-top:8px;padding:2px 12px 10px;border-radius:10px;box-shadow:0 0 0 1px rgba(120,80,40,.18),0 3px 8px rgba(0,0,0,.15)}
+.cumple-hoy{display:block;width:fit-content;margin:10px auto 0;padding:6px 14px;border-radius:99px;background:linear-gradient(180deg,#ffe2a1,#f2c879);color:#3a2210;font-weight:800;font-size:.9rem;box-shadow:0 0 18px rgba(242,200,121,.6);animation:latir 2s infinite}
+.cumple-hoy.grande{display:block;text-align:center;border-radius:16px;padding:10px 14px;margin:0 0 12px;font-size:1.05rem;animation:none}
+.cumple-hoy small{display:block;font-weight:700;font-size:.76rem;color:#6f4a20}
+.casa.cumple{color:#8a4f16;border-color:#d08a3c}
+.cumple-fila{background:linear-gradient(90deg,#fff3d6,#f6dfa8)}
+.sello.mini{position:relative;left:auto;top:auto;margin:0;width:30px;height:30px}.sello.mini svg{width:18px;height:18px}
+.fila-aj .ic .sello.mini{display:inline-flex}
+.sello-prev .sobre-ancho{margin:4px 0 6px;box-shadow:0 6px 14px rgba(0,0,0,.25)}
+.sellos{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.op-sello{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:12px;background:#fff;border:1px solid rgba(120,80,40,.2);font-size:.7rem;font-weight:800;color:var(--tinta)}
+.op-sello[aria-pressed=true]{background:#fff0cf;border:2px solid #d9a441}
+.invita{display:flex;flex-direction:column;align-items:center;text-align:center}
+.invit-txt{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.05rem;line-height:1.3}
+.invit-txt b{font-style:normal;font-family:'IM Fell English',serif;font-weight:400;font-size:1.25rem}
+.sobre-inv{position:relative;width:min(86vw,330px);aspect-ratio:1.55/1;margin:190px auto 22px;perspective:900px}
+.sobre-inv .fondo{position:absolute;inset:0;border-radius:10px;background:linear-gradient(180deg,#e9d4a8,#d4b98a);box-shadow:0 18px 30px rgba(0,0,0,.5)}
+.sobre-inv .carta-inv{position:absolute;left:6%;right:6%;top:6%;height:100%;border-radius:6px;background:linear-gradient(180deg,#fffaf0,#f1e3c3);padding:12px 10px;color:var(--tinta);box-shadow:0 -4px 12px rgba(0,0,0,.18);z-index:1;animation:saleCarta 1.3s 1.1s cubic-bezier(.2,.8,.3,1) forwards}
+.sobre-inv .frente{position:absolute;inset:0;border-radius:10px;background:linear-gradient(180deg,#f6e7c8,#e2cc9f);clip-path:polygon(0 0,50% 50%,100% 0,100% 100%,0 100%);z-index:2}
+.sobre-inv .solapa{position:absolute;left:0;right:0;top:0;height:54%;background:linear-gradient(180deg,#ecd8ae,#d8bd8d);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;z-index:3;animation:abreSolapa .9s .45s ease-in-out forwards}
+.sobre-inv .sello-inv{top:40%;z-index:4;width:46px;height:46px;margin-left:-23px;animation:quitaSello .45s .15s ease-in forwards}
+@keyframes abreSolapa{60%{z-index:3}to{transform:rotateX(180deg);z-index:0}}
+@keyframes saleCarta{to{transform:translateY(-64%)}}
+@keyframes quitaSello{to{opacity:0;transform:scale(1.5)}}
+@media (prefers-reduced-motion:reduce){.sobre-inv .carta-inv{animation-duration:.01s}.sobre-inv .solapa{animation-duration:.01s}}
 /* ---------- Reacciones */
 .reac-fila{position:relative;display:flex;align-items:center;gap:8px;margin-top:10px;min-height:4px}
 .reac-res{display:inline-flex;align-items:center;padding:3px 9px 3px 4px;border-radius:99px;background:rgba(255,255,255,.75);border:0;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:.82rem;color:var(--tinta)}
@@ -446,6 +470,19 @@ const CATALOGO = [
   { e: '✨', n: 'Hobbies', ops: ['Bailar', 'Cantar', 'Tocar un instrumento', 'Dibujar / Arte', 'Fotografía', 'Cocinar', 'Leer', 'Escribir', 'Videojuegos', 'Juegos de mesa', 'Manualidades', 'Viajar', 'Naturaleza', 'Ir al cine', 'Maratón de series', 'Café y charla'] },
   { e: '⚽', n: 'Deportes', ops: ['Fútbol', 'Básquet', 'Vóley', 'Natación', 'Gimnasio', 'Correr', 'Baile', 'Artes marciales', 'Ciclismo', 'Yoga', 'Quidditch', 'Ninguno'] },
 ];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fechaCumple = (d, m) => d && m ? `${d} de ${MESES[m - 1]}` : '';
+function camposCumple(d, m) {
+  return `<div class="dos"><div><select class="caja" id="c-dia" aria-label="Día"><option value="">Día</option>${Array.from({ length: 31 }, (_, i) => `<option ${+d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
+    <div style="flex:2"><select class="caja" id="c-mes" aria-label="Mes"><option value="">Mes</option>${MESES.map((x, i) => `<option value="${i + 1}" ${+m === i + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>`;
+}
+function leerCumple() {
+  const d = $('#c-dia').value, m = $('#c-mes').value;
+  if (!d && !m) return { cumple_dia: '', cumple_mes: '' };
+  if (!d || !m) throw new Error('Elige el día y el mes de tu cumpleaños (o déjalos los dos vacíos)');
+  if (new Date(2000, +m - 1, +d).getMonth() !== +m - 1) throw new Error('Esa fecha de cumpleaños no existe');
+  return { cumple_dia: +d, cumple_mes: +m };
+}
 const REGALOS = window.REGALOS || [];
 const regaloDe = (id) => REGALOS.find((r) => r.id === id);
 const dib = (id) => `<span class="dib">${window.dibujoRegalo ? window.dibujoRegalo(id) : '🎁'}</span>`;
@@ -479,7 +516,24 @@ const TORRE = `<svg class="torre" viewBox="0 0 360 230" preserveAspectRatio="xMi
   <path d="M286 96q3-8 7-1 3-7 7 1v6h-14Z"/></g>
 </svg>`;
 const PLUMA = `<svg viewBox="0 0 22 44"><path d="M11 2C19 10 19 26 11 42 3 26 3 10 11 2Z" fill="#fff4dc"/><path d="M11 6V44" stroke="#d8b98a" stroke-width="1"/><path d="M11 14l-5 3M11 20l-5.5 3M11 26l-5 3M11 14l5 3M11 20l5.5 3M11 26l5 3" stroke="#e9d3ae" stroke-width=".8"/></svg>`;
-const SELLO = `<span class="sello"><svg viewBox="0 0 24 24"><path d="M6 8 7 4l3 3Q12 6 14 7l3-3 1 4q2 3 1 6-1 5-7 6-6-1-7-6-1-3 1-6Z" fill="none" stroke="#ffd2d2" stroke-width="1.4"/><circle cx="9.5" cy="12" r="1.6" fill="#ffd2d2"/><circle cx="14.5" cy="12" r="1.6" fill="#ffd2d2"/></svg></span>`;
+// 🔴 Sellos: diseño + color de la cera ("corazon:rojo")
+const SELLO_COLORES = { rojo: ['#d0505a', '#a3262f', '#6d1219', '#ffd2d2', 'Rojo'], dorado: ['#ffe7a6', '#d9a441', '#9c6a1c', '#5a3a10', 'Dorado'],
+  verde: ['#6cbf87', '#2f7a4c', '#1a4a2e', '#dcf5e4', 'Verde'], azul: ['#7d9be6', '#34509f', '#1c2d63', '#dfe7ff', 'Azul'],
+  morado: ['#b98ad6', '#6e3c93', '#40205a', '#f0dcff', 'Morado'], negro: ['#77778a', '#36363f', '#16161b', '#ececf4', 'Negro'] };
+const SELLO_DISENOS = {
+  lechuza: ['Lechuza', (t) => `<path d="M6 8 7 4l3 3Q12 6 14 7l3-3 1 4q2 3 1 6-1 5-7 6-6-1-7-6-1-3 1-6Z" fill="none" stroke="${t}" stroke-width="1.4"/><circle cx="9.5" cy="12" r="1.6" fill="${t}"/><circle cx="14.5" cy="12" r="1.6" fill="${t}"/>`],
+  corazon: ['Corazón', (t) => `<path d="M12 20C5 15 3 11.5 3 8.5 3 6 5 4 7.5 4c1.8 0 3.3 1 4.5 2.6C13.2 5 14.7 4 16.5 4 19 4 21 6 21 8.5c0 3-2 6.5-9 11.5Z" fill="none" stroke="${t}" stroke-width="1.6"/>`],
+  estrella: ['Estrella', (t) => `<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1L12 16.6 6.6 19.6l1.2-6.1L3.3 9.3l6.1-.7Z" fill="none" stroke="${t}" stroke-width="1.5" stroke-linejoin="round"/>`],
+  luna: ['Luna', (t) => `<path d="M15 3.5A8.5 8.5 0 1 0 20.5 15 7 7 0 0 1 15 3.5Z" fill="none" stroke="${t}" stroke-width="1.6"/>`],
+  snitch: ['Snitch', (t) => `<circle cx="12" cy="12.5" r="3.4" fill="none" stroke="${t}" stroke-width="1.5"/><path d="M8.6 11.6C6.4 8.6 3.8 8 2.6 8.5c1 2.6 3.2 4.2 6 4.4M15.4 11.6c2.2-3 4.8-3.6 6-3.1-1 2.6-3.2 4.2-6 4.4" fill="none" stroke="${t}" stroke-width="1.3"/>`],
+  rayo: ['Rayo', (t) => `<path d="M13.5 3 6.5 13h5l-1.5 8 7.5-11h-5Z" fill="none" stroke="${t}" stroke-width="1.5" stroke-linejoin="round"/>`],
+  flor: ['Flor', (t) => [0, 1, 2, 3, 4].map((k) => { const a = (k * 72 - 90) * Math.PI / 180; return `<circle cx="${(12 + Math.cos(a) * 4.6).toFixed(2)}" cy="${(12 + Math.sin(a) * 4.6).toFixed(2)}" r="3" fill="none" stroke="${t}" stroke-width="1.3"/>`; }).join('') + `<circle cx="12" cy="12" r="1.8" fill="${t}"/>`],
+};
+function selloHTML(sello, clase = '') {
+  const [d, c] = String(sello || 'lechuza:rojo').split(':');
+  const dis = SELLO_DISENOS[d] || SELLO_DISENOS.lechuza, col = SELLO_COLORES[c] || SELLO_COLORES.rojo;
+  return `<span class="sello ${clase}" style="background:radial-gradient(circle at 38% 32%,${col[0]},${col[1]} 55%,${col[2]})"><svg viewBox="0 0 24 24" aria-hidden="true">${dis[1](col[3])}</svg></span>`;
+}
 const lechuzaSvg = (cuerpo, panza, ojos = '#e09a3a') => `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M15 20 17 8 25 16ZM45 20 43 8 35 16Z" fill="${cuerpo}"/><ellipse cx="30" cy="34" rx="19" ry="20" fill="${cuerpo}"/>
   <ellipse cx="30" cy="42" rx="11" ry="10" fill="${panza}"/><circle cx="23" cy="30" r="7" fill="#fff8ea"/><circle cx="37" cy="30" r="7" fill="#fff8ea"/>
   <circle cx="23" cy="30.5" r="4" fill="${ojos}"/><circle cx="37" cy="30.5" r="4" fill="${ojos}"/><circle cx="23" cy="30.8" r="2.3" fill="#22150b"/><circle cx="37" cy="30.8" r="2.3" fill="#22150b"/>
@@ -727,7 +781,7 @@ function sobreHTML(it) {
   const de = it.tipo === 'carta' ? (it.anonimo ? '🤫 Anónimo' : '💌 De ' + it.de.nombre) : '⭐ De ' + it.de.nombre;
   return `<button type="button" class="sobre-ancho ${papel}" data-abrir="${it.tipo}:${it.id}" style="background:linear-gradient(180deg,${SOBRES[papel][0]})" aria-label="Abrir carta ${esc(de)}">
     <span class="nueva">✨ Nueva</span><span class="solapa-a" style="background:linear-gradient(180deg,${SOBRES[papel][1]})"></span>
-    ${papel === 'dorada' || papel === 'noche' ? '<span class="sello estrella">⭐</span>' : SELLO}
+    ${papel === 'dorada' || papel === 'noche' ? '<span class="sello estrella">⭐</span>' : selloHTML(it.tipo === 'carta' && !it.anonimo ? it.sello : null)}
     <span class="toca">Toca para abrirla</span><span class="pie-sobre"><b>${esc(de)}</b><small>· ${hace(it.creada)}</small></span></button>`;
 }
 function reacHTML(c) {
@@ -851,6 +905,7 @@ async function ruta() {
   $$('.velo,.visor,.picker').forEach((x) => x.remove());
   const [r, arg] = location.hash.slice(1).split('/');
   if (r === 'admin') { mostrarBarra(false); return admin(); }
+  if (r === 'invita') { mostrarBarra(false); return vistaInvitacion(arg); }
   if (!S.token) {
     mostrarBarra(false);
     if (r === 'entrar') return entrar();
@@ -907,6 +962,29 @@ function entrarCon(r) {
   setTimeout(revisarAvisos, 600);
 }
 
+// ====================================================================== 💌 La invitación
+async function vistaInvitacion(codigo) {
+  app.innerHTML = '<div class="cargando">🦉</div>';
+  let quien = null;
+  try { quien = await api({ accion: 'invitacion', codigo }); } catch (e) {}
+  const yaDentro = !!S.token;
+  app.innerHTML = `<div class="invita">
+    ${quien ? `<div class="sobre-inv"><div class="fondo"></div>
+      <div class="carta-inv"><div class="invit-txt">${av(quien, 'm')}<br><b>${esc(quien.nombre)}</b> ${casaChip(quien.casa)}<br>te invita a</div>
+        <div class="marca" style="font-size:2.3rem;color:#a8622a;text-shadow:none;margin-top:2px">La Lechucería</div>
+        <div class="invit-txt" style="font-size:.98rem">¡Ven, aquí nos mandamos lechuzas!</div></div>
+      <div class="frente"></div><div class="solapa"></div>${selloHTML('lechuza:rojo', 'sello-inv')}</div>`
+      : `<div class="logo-gr">${LOGO}</div><h1 class="marca marca-gr" style="font-weight:400;margin:0">La Lechucería</h1><div class="aviso" style="margin-top:12px">Este link ya no funciona, pero puedes entrar igual 🦉</div>`}
+    <div class="que-es">
+      <div class="punto"><i>🦉</i><div><b>Manda lechuzas</b> con tu nombre o anónimas, con regalo y canción si quieres.</div></div>
+      <div class="punto"><i>📜</i><div><b>Lee el Correo del día</b>: lo último que trajeron las lechuzas.</div></div>
+      <div class="punto"><i>📬</i><div><b>Ten tu buzón</b>, con tus fotos, tu estado de ánimo y tu persona especial ⭐</div></div>
+    </div>
+    ${yaDentro ? '<button type="button" class="volar" data-ir="#buzon">Ir a mi buzón</button>'
+      : `<button type="button" class="volar" data-ir="#registro">✨ Crear mi perfil</button><button type="button" class="btn-noche" data-ir="#entrar">🔑 Ya tengo perfil · Entrar</button>`}
+  </div>`;
+}
+
 // ====================================================================== Sin cuenta: inicio, entrar y crear perfil
 function portada() {
   const nombre = leer('lech_nombre'), salio = S.salio; S.salio = false;
@@ -957,7 +1035,7 @@ function entrar() {
   };
 }
 function registro() {
-  const R = S.reg || (S.reg = { paso: 0, nombre: '', pin: '', pin2: '', casa: '', fotos: [], rolear: null, gustos: new Set(), frase: '' });
+  const R = S.reg || (S.reg = { paso: 0, nombre: '', pin: '', pin2: '', casa: '', fotos: [], rolear: null, gustos: new Set(), frase: '', cumple_dia: '', cumple_mes: '' });
   const pasos = `<div class="pasos">${[0, 1, 2].map((i) => `<i class="${i <= R.paso ? 'on' : ''}"></i>`).join('')}</div>`;
   let cuerpo = '';
   if (R.paso === 0) cuerpo = `<h2 class="titulo-hoja">Tu cuenta</h2>
@@ -981,7 +1059,9 @@ function registro() {
     <label class="campo">Cosas que te gustan <span class="opc">(opcional)</span></label>
     <div class="gustos" id="gustos"></div>
     <label class="campo" for="fr">Una frase sobre ti <span class="opc">(opcional)</span></label>
-    <textarea class="caja" id="fr" maxlength="120" rows="2" placeholder="Ej.: Siempre con un libro y un té 📖☕">${esc(R.frase)}</textarea>`;
+    <textarea class="caja" id="fr" maxlength="120" rows="2" placeholder="Ej.: Siempre con un libro y un té 📖☕">${esc(R.frase)}</textarea>
+    <label class="campo">Tu cumpleaños <span class="opc">(opcional, sin el año)</span></label>${camposCumple(R.cumple_dia, R.cumple_mes)}
+    <p class="texto-hoja chico" style="text-align:left">Ese día saldrá un pastelito en tu buzón y en el Correo del día 🎂</p>`;
   app.innerHTML = `${cabecera()}<div class="papel-hoja">${pasos}${cuerpo}
     <button type="button" class="volar" id="seguir">${R.paso < 2 ? 'Seguir ›' : '🦉 Entrar a La Lechucería'}</button>
     ${R.paso > 0 ? '<button type="button" class="btn-sec" id="atras">‹ Atrás</button>' : ''}
@@ -989,7 +1069,7 @@ function registro() {
     ${R.paso === 0 ? '<p style="text-align:center"><button type="button" class="volver" data-ir="">‹ Volver al inicio</button></p>' : ''}`;
   const leerCampos = () => {
     if (R.paso === 0) { R.nombre = $('#n').value.trim().replace(/\s+/g, ' '); R.pin = $('#p').value.trim(); R.pin2 = $('#p2').value.trim(); }
-    if (R.paso === 2) R.frase = $('#fr').value.trim();
+    if (R.paso === 2) { R.frase = $('#fr').value.trim(); R.cumple_dia = $('#c-dia').value; R.cumple_mes = $('#c-mes').value; }
   };
   if (R.paso === 0) activarOpciones($('#casas'), (v) => (R.casa = v));
   if (R.paso === 1) {
@@ -1028,7 +1108,8 @@ function registro() {
     if (R.rolear === null) return toast('Dinos si te gusta rolear 🎭', true);
     ocupado($('#seguir'), async () => {
       const mini = await hacerMini(R.fotos[0].datos, R.fotos[0].recorte);
-      const r = await api({ accion: 'registrar', nombre: R.nombre, pin: R.pin, casa: R.casa, rolear: R.rolear, gustos: [...R.gustos], frase: R.frase, mini,
+      const cumple = leerCumple();
+      const r = await api({ accion: 'registrar', nombre: R.nombre, pin: R.pin, casa: R.casa, rolear: R.rolear, gustos: [...R.gustos], frase: R.frase, mini, ...cumple,
         fotos: R.fotos.map((f) => ({ datos: f.datos, recorte: f.recorte, texto: f.texto || '' })) });
       S.reg = null;
       toast('¡Bienvenido/a a La Lechucería! 🦉');
@@ -1040,7 +1121,8 @@ function registro() {
 // ====================================================================== 📬 Mi buzón
 function cabezaPersona(p, mio, menu) {
   return `<div class="perfil-cab">${menu ? '<button type="button" class="tres-puntos" data-menu aria-label="Más opciones">⋯</button>' : ''}${av(p, 'l')}
-    <h2 class="nombre-gr">${esc(p.nombre)}</h2>${casaChip(p.casa)}
+    ${p.cumple_hoy ? `<div class="cumple-hoy">🎂 ${mio ? `¡Feliz cumpleaños, ${esc(corto(p.nombre))}!` : '¡Hoy es su cumpleaños!'}</div>` : ''}
+    <h2 class="nombre-gr">${esc(p.nombre)}</h2>${casaChip(p.casa)}${p.cumple_dia && !p.cumple_hoy ? ` <span class="casa cumple">🎂 ${fechaCumple(p.cumple_dia, p.cumple_mes)}</span>` : ''}
     ${p.estado ? `<div><div class="globo"><small>${mio ? 'Me siento' : 'Se siente'}</small>${esc(p.estado)}</div></div>` : ''}</div>
     <div class="fila-chips">${p.especial ? `<button type="button" class="especial" data-ir="#persona/${p.especial.id}">${av(p.especial, 's')}<div><small>⭐ Persona especial</small><b>${esc(p.especial.nombre)}</b></div></button>` : ''}
       <div class="su-lechuza">${owl(p.lechuza.color)}<div><small>${mio ? 'Mi lechuza' : 'Su lechuza'}</small><b>${esc(p.lechuza.nombre)}</b></div></div></div>
@@ -1096,10 +1178,15 @@ async function vistaCorreo() {
   const titulo = `<h2 class="seccion">Correo del día</h2><p class="seccion-sub">Lo que trajeron las lechuzas hoy</p>`;
   cargandoEn(titulo);
   let lista;
-  try { lista = await api({ accion: 'correo', token: S.token }); } catch (e) { app.innerHTML = cabecera() + titulo + `<div class="vacio">${esc(e.message)}</div>`; return; }
+  let cumples = [];
+  try { [lista, cumples] = await Promise.all([api({ accion: 'correo', token: S.token }), api({ accion: 'cumples', token: S.token })]); } catch (e) { app.innerHTML = cabecera() + titulo + `<div class="vacio">${esc(e.message)}</div>`; return; }
   if (!location.hash.startsWith('#correo')) return;
   S.cartas.clear();
-  app.innerHTML = cabecera() + titulo + (lista.length ? lista.map(postHTML).join('')
+  const yo = S.e.yo;
+  const tortas = (yo.cumple_hoy ? `<div class="cumple-hoy grande">🎂 ¡Feliz cumpleaños, ${esc(corto(yo.nombre))}!<small>Hoy tu nombre sale aquí para que todos te escriban</small></div>` : '')
+    + (cumples.length ? `<div class="cinta">🎂 Hoy cumplen años</div>${cumples.map((p) => `<div class="fila-p cumple-fila"><button type="button" class="quien" data-ir="#persona/${p.id}">${av(p, 's')}<div><b>${esc(p.nombre)}</b><div class="meta">¡Mándale una lechuza por su cumple!</div></div></button>
+        ${p.me_bloqueo ? '' : `<button type="button" class="lech-btn" data-ir="#escribir/${p.id}" aria-label="Escribirle a ${esc(p.nombre)}">🦉</button>`}</div>`).join('')}<div class="cinta">📜 Las lechuzas de hoy</div>` : '');
+  app.innerHTML = cabecera() + titulo + tortas + (lista.length ? lista.map(postHTML).join('')
     : '<div class="vacio"><i>📜</i>Todavía no hay correo hoy.<br>Cuando alguien abra una lechuza (tú también), aparecerá aquí hasta la medianoche (hora Argentina).</div>');
 }
 function postHTML(c) {
@@ -1129,7 +1216,7 @@ async function vistaEnviar() {
   const pintarLista = () => {
     const q = norm(S.busca);
     const l = S.personas.filter((p) => (S.filtro === 'Todos' || p.casa === S.filtro) && (!q || norm(p.nombre).includes(q)));
-    $('#lista').innerHTML = l.length ? l.map((p) => `<div class="fila-p"><button type="button" class="quien" data-ir="#persona/${p.id}">${av(p, 's')}<div><b>${esc(p.nombre)}</b><div>${casaChip(p.casa)} ${p.estado ? `<span class="estado">${esc(p.estado)}</span>` : ''}</div></div></button>
+    $('#lista').innerHTML = l.length ? l.map((p) => `<div class="fila-p"><button type="button" class="quien" data-ir="#persona/${p.id}">${av(p, 's')}<div><b>${esc(p.nombre)}${p.cumple_hoy ? ' 🎂' : ''}</b><div>${casaChip(p.casa)} ${p.estado ? `<span class="estado">${esc(p.estado)}</span>` : ''}</div></div></button>
         ${p.me_bloqueo ? '' : `<button type="button" class="lech-btn" data-ir="#escribir/${p.id}" aria-label="Escribirle a ${esc(p.nombre)}">🦉</button>`}</div>`).join('')
       : `<div class="vacio"><i>🏰</i>${S.personas.length ? 'No encontramos a nadie con ese nombre.' : 'Todavía no hay nadie más en el castillo.<br>¡Invita a tus amigos!'}</div>`;
   };
@@ -1324,7 +1411,7 @@ function revisarAvisos() {
 // ====================================================================== ✏️ Editar perfil
 async function vistaEditar() {
   const yo = S.e.yo;
-  const P = S.edit && S.edit.id === yo.id ? S.edit : (S.edit = { id: yo.id, casa: yo.casa, estado: yo.estado, frase: yo.frase, rolear: yo.rolear, gustos: new Set(yo.gustos) });
+  const P = S.edit && S.edit.id === yo.id ? S.edit : (S.edit = { id: yo.id, casa: yo.casa, estado: yo.estado, frase: yo.frase, rolear: yo.rolear, gustos: new Set(yo.gustos), cumple_dia: yo.cumple_dia, cumple_mes: yo.cumple_mes });
   cargandoEn();
   let fotos = [];
   try { fotos = await fotosDe(yo.id, true); } catch (e) {}
@@ -1344,6 +1431,7 @@ async function vistaEditar() {
     <div class="panel"><h4>✒️ Tu frase</h4><textarea class="caja" id="frase" maxlength="120" rows="2">${esc(P.frase)}</textarea>
       <h4 style="margin-top:14px">🎭 ¿Te gusta rolear?</h4><div class="opciones" id="rolear">${opcionesBotones([{ id: 'si', e: '🎭', n: '¡Sí!' }, { id: 'no', n: 'No mucho' }], P.rolear ? 'si' : 'no')}</div>
       <h4 style="margin-top:14px">🏰 Tu casa</h4><div class="opciones" id="casas">${casasOpciones(P.casa)}</div></div>
+    <div class="panel"><h4>🎂 Tu cumpleaños</h4><p class="texto-hoja chico" style="text-align:left;margin:0 0 8px">Sin el año. Ese día saldrá un pastelito en tu buzón y en el Correo del día. Déjalo vacío si no quieres.</p>${camposCumple(P.cumple_dia, P.cumple_mes)}</div>
     <div class="panel"><h4>💛 Cosas que te gustan</h4><div class="gustos" id="gustos"></div></div>
     <button type="button" class="volar" id="guardar">💾 Guardar cambios</button>`;
   $$('[data-animo]').forEach((b) => b.onclick = () => { P.estado = b.dataset.animo; $('#propio').value = ''; $$('[data-animo]').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
@@ -1353,9 +1441,10 @@ async function vistaEditar() {
   activarOpciones($('#rolear'), (v) => (P.rolear = v === 'si'));
   activarOpciones($('#casas'), (v) => (P.casa = v));
   editorGustos($('#gustos'), P.gustos);
+  ['#c-dia', '#c-mes'].forEach((q) => $(q).onchange = () => { P.cumple_dia = $('#c-dia').value; P.cumple_mes = $('#c-mes').value; });
   $$('[data-ft]').forEach((b) => b.onclick = () => tocarFoto(+b.dataset.ft, fotos));
   $('#guardar').onclick = () => ocupado($('#guardar'), async () => {
-    await accion({ accion: 'perfil', casa: P.casa, estado: P.estado, frase: P.frase.trim(), rolear: P.rolear, gustos: [...P.gustos] }, 'Perfil guardado ✨');
+    await accion({ accion: 'perfil', casa: P.casa, estado: P.estado, frase: P.frase.trim(), rolear: P.rolear, gustos: [...P.gustos], ...leerCumple() }, 'Perfil guardado ✨');
     S.edit = null; location.hash = '#buzon';
   });
 }
@@ -1392,6 +1481,8 @@ function vistaAjustes() {
       <button type="button" class="fila-aj" id="aj-publico" role="switch" aria-checked="${yo.buzon_publico}"><span class="ic">📬</span><div>Mostrar mi buzón<small>${yo.buzon_publico ? 'Los demás pueden ver tus cartas abiertas' : 'Tus cartas solo las ves tú'}</small></div><span class="sw"></span></button>
       <button type="button" class="fila-aj" id="aj-especial"><span class="ic">⭐</span><div>Persona especial<small>${esc(especial)}</small></div><span class="fl">›</span></button>
       <button type="button" class="fila-aj" data-ir="#bloqueados"><span class="ic">🚫</span><div>Lechuzas bloqueadas<small>${E.bloqueados.length ? esc(E.bloqueados.map((b) => b.nombre).join(', ')) : 'Nadie'}</small></div><span class="fl">›</span></button>
+      <button type="button" class="fila-aj" id="aj-sello"><span class="ic">${selloHTML(yo.sello, 'mini')}</span><div>Tu sello<small>El que cierra tus cartas (las que no son anónimas)</small></div><span class="fl">›</span></button>
+      <button type="button" class="fila-aj" id="aj-invitar"><span class="ic">💌</span><div>Invitar a alguien<small>Un link que se abre como un sobre</small></div><span class="fl">›</span></button>
       <button type="button" class="fila-aj" id="aj-pin"><span class="ic">🔑</span><div>Cambiar mi PIN</div><span class="fl">›</span></button>
     </div>
     <button type="button" class="btn-noche" id="salir">🚪 Cerrar sesión</button>
@@ -1400,6 +1491,8 @@ function vistaAjustes() {
   $('#aj-publico').onclick = (e) => ocupado(e.currentTarget, async () => { await accion({ accion: 'buzon_publico', valor: !yo.buzon_publico }, !yo.buzon_publico ? 'Tu buzón ahora se ve 📬' : 'Tu buzón ahora es privado 📪'); vistaAjustes(); });
   $('#aj-lechuza').onclick = ajustarLechuza;
   $('#aj-pin').onclick = cambiarPin;
+  $('#aj-sello').onclick = elegirSello;
+  $('#aj-invitar').onclick = invitar;
   $('#aj-especial').onclick = () => {
     const E2 = S.e, yo2 = E2.yo;
     if (yo2.especial) {
@@ -1427,6 +1520,41 @@ function vistaAjustes() {
       <button type="button" class="volar" data-ir="#enviar">Ir a Enviar</button>`);
     $('[data-ir]', v).addEventListener('click', () => v.remove());
   };
+}
+function elegirSello() {
+  let [dis, col] = String(S.e.yo.sello || 'lechuza:rojo').split(':');
+  const v = hoja(`<h3 class="titulo-hoja">Tu sello</h3><p class="texto-hoja">Cierra tus cartas, como una firma. En las anónimas sale el sello de siempre, para que nadie te descubra.</p>
+    <div class="sello-prev" id="s-prev"></div>
+    <label class="campo">Dibujo</label><div class="sellos" id="s-dis"></div>
+    <label class="campo">Color de la cera</label><div class="sellos colores-cera" id="s-col"></div>
+    <button type="button" class="volar" data-ok>Guardar</button>`);
+  const pintar = () => {
+    $('#s-prev', v).innerHTML = `<div class="sobre-ancho pergamino" style="background:linear-gradient(180deg,${SOBRES.pergamino[0]})"><span class="solapa-a" style="background:linear-gradient(180deg,${SOBRES.pergamino[1]})"></span>${selloHTML(dis + ':' + col)}<span class="pie-sobre"><b>💌 De ${esc(S.e.yo.nombre)}</b></span></div>`;
+    $('#s-dis', v).innerHTML = Object.entries(SELLO_DISENOS).map(([k, [n]]) => `<button type="button" class="op-sello" data-d="${k}" aria-pressed="${k === dis}">${selloHTML(k + ':' + col, 'mini')}${n}</button>`).join('');
+    $('#s-col', v).innerHTML = Object.entries(SELLO_COLORES).map(([k, c]) => `<button type="button" class="op-sello" data-c="${k}" aria-pressed="${k === col}">${selloHTML(dis + ':' + k, 'mini')}${c[4]}</button>`).join('');
+    $$('[data-d]', v).forEach((b) => b.onclick = () => { dis = b.dataset.d; pintar(); });
+    $$('[data-c]', v).forEach((b) => b.onclick = () => { col = b.dataset.c; pintar(); });
+  };
+  pintar();
+  $('[data-ok]', v).onclick = (e) => ocupado(e.currentTarget, async () => { await accion({ accion: 'sello', sello: dis + ':' + col }, 'Tu sello está listo'); v.remove(); vistaAjustes(); });
+}
+const linkInvitacion = () => location.origin + location.pathname + '#invita/' + S.e.yo.codigo;
+function invitar() {
+  const link = linkInvitacion();
+  const v = hoja(`<div class="icono-g">💌</div><h3 class="titulo-hoja">Invitar a alguien</h3>
+    <p class="texto-hoja">Mándale este link. Cuando lo abra, verá un sobre con tu nombre que se abre y le invita a La Lechucería.</p>
+    <input class="caja" id="link-inv" readonly value="${esc(link)}" aria-label="Tu link para invitar">
+    ${navigator.share ? '<button type="button" class="volar" data-compartir>Compartir el link</button>' : ''}
+    <button type="button" class="${navigator.share ? 'btn-sec' : 'volar'}" data-copiar>Copiar el link</button>
+    <button type="button" class="btn-sec" data-ver>Ver cómo se ve</button>`);
+  const cerrarHoja = () => v.remove();
+  const comp = $('[data-compartir]', v);
+  if (comp) comp.onclick = () => navigator.share({ title: 'La Lechucería', text: `${S.e.yo.nombre} te invita a La Lechucería 🦉`, url: link }).catch(() => {});
+  $('[data-copiar]', v).onclick = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Link copiado 💌'); }
+    catch (e) { const i = $('#link-inv', v); i.select(); document.execCommand && document.execCommand('copy'); toast('Link copiado 💌'); }
+  };
+  $('[data-ver]', v).onclick = () => { cerrarHoja(); location.hash = '#invita/' + S.e.yo.codigo; };
 }
 function ajustarLechuza() {
   const yo = S.e.yo; let color = yo.lechuza.color;

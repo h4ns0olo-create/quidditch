@@ -34,6 +34,9 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 - **Responder una carta.** Quien la recibió puede escribir algo encima (por ejemplo "¡Gracias! ❤️"), como citar un tweet. Sale en su buzón y en el Correo del día. Se puede editar o quitar.
 - **Reacciones con emoji.** Hay 7 rápidos y un botón ＋ para elegir cualquier emoji del teclado. Se quedan para siempre y no avisan. Tocándolas ves quién reaccionó y con qué.
 - **Fotos.** Una de perfil (en un circulito) y, si quieres, dos más que salen como fotos instantáneas (si no subes fotos extra, no sale ninguna). Al subirlas se ajustan con el dedo, y se pueden reajustar después en *Editar perfil*.
+- **Cumpleaños** (opcional, sin el año). Ese día sale un pastelito en el buzón, en la lista de Enviar y arriba del Correo del día, para que todos le escriban.
+- **Tu sello.** En Ajustes eliges el dibujo y el color de la cera que cierra tus cartas. Las anónimas salen siempre con el sello de siempre.
+- **Invitar a alguien.** En Ajustes hay un link tuyo: quien lo abre ve un sobre con tu nombre que se abre y le invita a crear su perfil.
 - **⭐ Persona especial.** Es tu persona favorita del castillo: se pide desde su buzón y la otra persona acepta.
 - **🪄 Finite Incantatem.** Para dejar de ser persona especial tienen que firmar las dos personas. La estrella vuelve al cielo de Hogwarts.
 - **🚫 Bloquear** (con los tres puntitos ⋯ del buzón de alguien). Esa persona ya no puede mandarte lechuzas ni reaccionar a tus cartas, pero sí puede ver tu buzón. No se le avisa.

@@ -53,6 +53,13 @@ create table if not exists lech_personas (
   bloqueo        timestamptz,
   creado         timestamptz not null default now()
 );
+-- 🎂 cumpleaños (sin año), 🔴 sello propio ("diseño:color") y código del link para invitar
+alter table lech_personas add column if not exists cumple_dia smallint, add column if not exists cumple_mes smallint,
+  add column if not exists sello text not null default 'lechuza:rojo', add column if not exists codigo text;
+alter table lech_personas alter column codigo set default substr(md5(random()::text || clock_timestamp()::text), 1, 10);
+update lech_personas set codigo = substr(md5(random()::text || id::text || clock_timestamp()::text), 1, 10) where codigo is null;
+create unique index if not exists lech_personas_codigo on lech_personas (codigo);
+
 create table if not exists lech_fotos (                 -- orden 0 = foto de perfil; 1 y 2 = fotos extra
   persona_id bigint not null references lech_personas(id) on delete cascade,
   orden      int not null check (orden between 0 and 2),
@@ -185,10 +192,29 @@ language sql stable set search_path = public as $$
   select exists (select 1 from lech_bloqueos where lech_bloqueos.quien = $1 and bloqueado = $2)
 $$;
 
+-- 🎂 ¿Es una fecha válida? (sin año: el 29 de febrero vale)
+create or replace function lech_cumple_valido(d int, m int) returns boolean
+language plpgsql immutable as $$
+begin
+  if d is null and m is null then return true; end if;
+  perform make_date(2000, m, d);
+  return true;
+exception when others then return false;
+end $$;
+-- 🎂 ¿Es hoy su cumpleaños? (hora Argentina)
+create or replace function lech_cumple_hoy(d smallint, m smallint) returns boolean
+language sql stable as $$ select d = extract(day from lech_hoy()) and m = extract(month from lech_hoy()) $$;
+-- 🔴 Sellos que se pueden elegir
+create or replace function lech_sello_valido(v text) returns boolean
+language sql immutable as $$
+  select coalesce(v, '') ~ '^(lechuza|corazon|estrella|luna|snitch|rayo|flor):(rojo|dorado|verde|azul|morado|negro)$'
+$$;
+
 -- Lo básico de una persona (para listas, cartas y avatares)
 create or replace function lech_mini(pid bigint) returns jsonb
 language sql stable set search_path = public as $$
-  select jsonb_build_object('id', id, 'nombre', nombre, 'casa', casa, 'estado', estado, 'mini', mini)
+  select jsonb_build_object('id', id, 'nombre', nombre, 'casa', casa, 'estado', estado, 'mini', mini,
+    'cumple_hoy', lech_cumple_hoy(cumple_dia, cumple_mes))
   from lech_personas where id = pid
 $$;
 
@@ -209,6 +235,7 @@ language sql stable set search_path = public as $$
   select jsonb_build_object('tipo', 'carta', 'id', c.id, 'papel', c.papel, 'anonimo', c.anonimo,
     'creada', c.creada, 'abierta', c.abierta,
     'de', case when c.anonimo then null else lech_mini(c.de) end,
+    'sello', case when c.anonimo then null else (select sello from lech_personas where id = c.de) end,
     'lechuza', case when c.anonimo then null else (select jsonb_build_object('nombre', lechuza_nombre, 'color', lechuza_color)
                                                   from lech_personas where id = c.de) end,
     'nota', case when c.abierta is not null then c.nota end,
@@ -226,7 +253,9 @@ language sql stable set search_path = public as $$
     'yo', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'casa', p.casa, 'rolear', p.rolear, 'frase', p.frase,
             'estado', p.estado, 'gustos', to_jsonb(p.gustos), 'mini', p.mini, 'buzon_publico', p.buzon_publico,
             'lechuza', jsonb_build_object('nombre', p.lechuza_nombre, 'color', p.lechuza_color),
-            'especial', case when p.especial is not null then lech_mini(p.especial) end),
+            'especial', case when p.especial is not null then lech_mini(p.especial) end,
+            'cumple_dia', p.cumple_dia, 'cumple_mes', p.cumple_mes, 'cumple_hoy', lech_cumple_hoy(p.cumple_dia, p.cumple_mes),
+            'sello', p.sello, 'codigo', p.codigo),
     'sin_abrir', (select count(*) from lech_cartas where para = me and abierta is null)
                + (select count(*) from lech_especiales where para = me and estado = 'pendiente' and abierta is null)
                + (select count(*) from lech_finites where para = me and estado = 'pendiente' and abierta is null),
@@ -264,7 +293,8 @@ language sql stable set search_path = public as $$
     'persona', jsonb_build_object('id', p.id, 'nombre', p.nombre, 'casa', p.casa, 'rolear', p.rolear, 'frase', p.frase,
                'estado', p.estado, 'gustos', to_jsonb(p.gustos), 'mini', p.mini,
                'lechuza', jsonb_build_object('nombre', p.lechuza_nombre, 'color', p.lechuza_color),
-               'especial', case when p.especial is not null then lech_mini(p.especial) end),
+               'especial', case when p.especial is not null then lech_mini(p.especial) end,
+               'cumple_dia', p.cumple_dia, 'cumple_mes', p.cumple_mes, 'cumple_hoy', lech_cumple_hoy(p.cumple_dia, p.cumple_mes)),
     'publico', p.buzon_publico,
     'me_bloqueo', lech_bloqueo(p.id, me),
     'lo_bloquee', lech_bloqueo(me, p.id),
@@ -314,12 +344,16 @@ begin
       raise exception 'Sube tu foto de perfil';
     end if;
     if not lech_foto_valida(p->>'mini', 80000) then raise exception 'Sube tu foto de perfil'; end if;
-    insert into lech_personas (nombre, nombre_norm, pin_hash, casa, rolear, frase, gustos, mini)
+    if not lech_cumple_valido(nullif(p->>'cumple_dia', '')::int, nullif(p->>'cumple_mes', '')::int)
+       or ((nullif(p->>'cumple_dia', '') is null) <> (nullif(p->>'cumple_mes', '') is null)) then
+      raise exception 'Esa fecha de cumpleaños no existe';
+    end if;
+    insert into lech_personas (nombre, nombre_norm, pin_hash, casa, rolear, frase, gustos, mini, cumple_dia, cumple_mes)
     values (v, lech_norm(v), extensions.crypt(p->>'pin', extensions.gen_salt('bf')), p->>'casa', (p->>'rolear')::boolean,
             left(trim(coalesce(p->>'frase', '')), 120),
             coalesce((select array_agg(distinct left(trim(x), 40)) from jsonb_array_elements_text(coalesce(p->'gustos', '[]')) x
                       where length(trim(x)) between 2 and 40), '{}'),
-            p->>'mini')
+            p->>'mini', nullif(p->>'cumple_dia', '')::smallint, nullif(p->>'cumple_mes', '')::smallint)
     returning id into me;
     i := 0;
     for fila in select jsonb_array_elements(p->'fotos') loop
@@ -332,6 +366,11 @@ begin
     tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
     insert into lech_sesiones (token, persona_id) values (tok, me);
     return jsonb_build_object('token', tok, 'estado', lech_estado(me));
+  end if;
+
+  if accion = 'invitacion' then              -- 💌 quién te invita (con el código de su link)
+    return (select jsonb_build_object('nombre', nombre, 'casa', casa, 'mini', mini) from lech_personas
+             where codigo = nullif(p->>'codigo', ''));
   end if;
 
   if accion = 'entrar' then
@@ -410,6 +449,10 @@ begin
                        and ((c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()
                             or (c.respondida at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy())), '[]');
 
+  elsif accion = 'cumples' then               -- 🎂 quién cumple años hoy (hora Argentina), menos yo
+    return coalesce((select jsonb_agg(lech_mini(x.id) || jsonb_build_object('me_bloqueo', lech_bloqueo(x.id, me)) order by x.nombre_norm)
+                     from lech_personas x where x.id <> me and lech_cumple_hoy(x.cumple_dia, x.cumple_mes)), '[]');
+
   elsif accion = 'reacciones' then            -- quién reaccionó a una carta y con qué
     return coalesce((select jsonb_agg(lech_mini(r.persona_id) || jsonb_build_object('emoji', r.emoji) order by r.creada)
                      from lech_reacciones r where r.carta_id = (p->>'carta')::bigint), '[]');
@@ -428,7 +471,12 @@ begin
   elsif accion = 'perfil' then                -- ✏️ Editar perfil
     if not (coalesce(p->>'casa', '') = any (casas)) then raise exception 'Elige tu casa'; end if;
     if jsonb_typeof(p->'rolear') is distinct from 'boolean' then raise exception 'Dinos si te gusta rolear'; end if;
+    if not lech_cumple_valido(nullif(p->>'cumple_dia', '')::int, nullif(p->>'cumple_mes', '')::int)
+       or ((nullif(p->>'cumple_dia', '') is null) <> (nullif(p->>'cumple_mes', '') is null)) then
+      raise exception 'Esa fecha de cumpleaños no existe';
+    end if;
     update lech_personas set casa = p->>'casa', rolear = (p->>'rolear')::boolean,
+           cumple_dia = nullif(p->>'cumple_dia', '')::smallint, cumple_mes = nullif(p->>'cumple_mes', '')::smallint,
            frase = left(trim(coalesce(p->>'frase', '')), 120), estado = left(trim(coalesce(p->>'estado', '')), 30),
            gustos = coalesce((select array_agg(distinct left(trim(x), 40)) from jsonb_array_elements_text(coalesce(p->'gustos', '[]')) x
                               where length(trim(x)) between 2 and 40), '{}')
@@ -456,6 +504,10 @@ begin
     if (p->>'orden')::int not in (1, 2) then raise exception 'La foto de perfil no se puede quitar, solo cambiar'; end if;
     delete from lech_fotos where persona_id = me and orden = (p->>'orden')::int;
     if (p->>'orden')::int = 1 then update lech_fotos set orden = 1 where persona_id = me and orden = 2; end if;
+
+  elsif accion = 'sello' then                 -- 🔴 tu sello
+    if not lech_sello_valido(p->>'sello') then raise exception 'Elige tu sello'; end if;
+    update lech_personas set sello = p->>'sello' where id = me;
 
   elsif accion = 'lechuza' then               -- 🦉 tu lechuza: nombre y color
     v := trim(regexp_replace(coalesce(p->>'nombre', ''), '\s+', ' ', 'g'));
@@ -584,7 +636,8 @@ end $$;
 -- Solo la función lechuceria() se puede llamar desde la página.
 revoke execute on function lech_regalos(), lech_norm(text), lech_hoy(), lech_musica(text), lech_recorte(jsonb),
   lech_foto_valida(text, int), lech_bloqueo(bigint, bigint), lech_mini(bigint), lech_reac(bigint, bigint),
-  lech_carta(lech_cartas, bigint), lech_estado(bigint), lech_buzon_de(bigint, bigint), lech_unir(bigint, bigint)
+  lech_carta(lech_cartas, bigint), lech_estado(bigint), lech_buzon_de(bigint, bigint), lech_unir(bigint, bigint),
+  lech_cumple_valido(int, int), lech_cumple_hoy(smallint, smallint), lech_sello_valido(text)
   from public, anon, authenticated;
 revoke execute on function lechuceria(jsonb) from public;
 grant execute on function lechuceria(jsonb) to anon, authenticated;
