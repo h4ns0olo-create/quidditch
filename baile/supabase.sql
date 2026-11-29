@@ -401,10 +401,10 @@ begin
     if not exists (select 1 from lech_personas where id = otro) then raise exception 'Esa persona ya no está en La Lechucería'; end if;
     return lech_buzon_de(otro, me);
 
-  elsif accion = 'correo' then                -- 📜 Correo del día: lo abierto hoy (hora Argentina) para los demás, de buzones públicos
+  elsif accion = 'correo' then                -- 📜 Correo del día: lo abierto hoy (hora Argentina), de buzones públicos (y siempre el mío)
     return coalesce((select jsonb_agg(lech_carta(c, me) || jsonb_build_object('para', lech_mini(c.para)) order by c.abierta desc)
                      from lech_cartas c join lech_personas d on d.id = c.para
-                     where c.para <> me and d.buzon_publico and c.abierta is not null
+                     where (d.buzon_publico or c.para = me) and c.abierta is not null
                        and (c.abierta at time zone 'America/Argentina/Buenos_Aires')::date = lech_hoy()), '[]');
 
   elsif accion = 'reacciones' then            -- quién reaccionó a una carta y con qué

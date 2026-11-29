@@ -24,7 +24,7 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 ## 🧙 Cómo se usa
 
 **Las 4 pestañas de abajo:**
-- **📜 Correo del día.** Las lechuzas que **se abrieron hoy** (hora Argentina) **para otras personas**. Solo salen las de quienes tienen el buzón público. A medianoche se vacía, pero las cartas siguen en cada buzón.
+- **📜 Correo del día.** Las lechuzas que **se abrieron hoy** (hora Argentina), las tuyas y las de los demás. De los demás solo salen las de quienes tienen el buzón público. A medianoche se vacía, pero las cartas siguen en cada buzón.
 - **🦉 Enviar.** Están todas las personas del castillo, con buscador y filtro por casa. Si tocas a alguien, ves su buzón. Si tocas la lechucita dorada, le escribes directamente.
 - **📬 Mi buzón.** Tu perfil y tus cartas. Las nuevas llegan **selladas**, en un sobre del color del papel. El circulito rojo dice cuántas tienes sin abrir.
 - **⚙️ Ajustes.** Vista previa de tu buzón, tu lechuza, buzón público o privado, persona especial, lechuzas bloqueadas, cambiar PIN y cerrar sesión.
@@ -32,7 +32,7 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 **Más cosas:**
 - **Las cartas** pueden llevar regalo y canción (YouTube desde el minuto que elijas, o Spotify). Se pueden mandar **con tu nombre o anónimas**. Cada persona puede mandar hasta 20 al día.
 - **Reacciones con emoji.** Se quedan para siempre y no avisan. Tocándolas ves quién reaccionó y con qué.
-- **Fotos.** Una de perfil (en un circulito) y dos más (como fotos instantáneas). Al subirlas se ajustan con el dedo, y se pueden reajustar después en *Editar perfil*.
+- **Fotos.** Una de perfil (en un circulito) y, si quieres, dos más que salen como fotos instantáneas (si no subes fotos extra, no sale ninguna). Al subirlas se ajustan con el dedo, y se pueden reajustar después en *Editar perfil*.
 - **⭐ Persona especial.** Es tu persona favorita del castillo: se pide desde su buzón y la otra persona acepta.
 - **🪄 Finite Incantatem.** Para dejar de ser persona especial tienen que firmar las dos personas. La estrella vuelve al cielo de Hogwarts.
 - **🚫 Bloquear** (con los tres puntitos ⋯ del buzón de alguien). Esa persona ya no puede mandarte lechuzas ni reaccionar a tus cartas, pero sí puede ver tu buzón. No se le avisa.

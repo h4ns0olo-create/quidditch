@@ -613,7 +613,8 @@ async function fotosDe(id, forzar) {
 async function llenarPolaroids(raiz, persona) {
   const lugar = $('.polas', raiz); if (!lugar) return;
   try {
-    const fotos = await fotosDe(persona.id);
+    const fotos = (await fotosDe(persona.id)).filter((f) => f.orden > 0);   // solo las fotos extra (la de perfil no se repite)
+    lugar.hidden = !fotos.length;
     lugar.innerHTML = fotos.map((f, i) => `<button type="button" class="pola" data-foto="${i}" aria-label="Ver foto">${fotoHTML(f)}<span>${esc(f.texto)}</span></button>`).join('');
     $$('[data-foto]', lugar).forEach((b) => b.onclick = () => visor(persona, fotos, +b.dataset.foto));
   } catch (e) { lugar.innerHTML = ''; }
@@ -1001,8 +1002,8 @@ function cabezaPersona(p, mio, menu) {
     ${p.estado ? `<div><div class="globo"><small>${mio ? 'Me siento' : 'Se siente'}</small>${esc(p.estado)}</div></div>` : ''}</div>
     <div class="fila-chips">${p.especial ? `<button type="button" class="especial" data-ir="#persona/${p.especial.id}">${av(p.especial, 's')}<div><small>⭐ Persona especial</small><b>${esc(p.especial.nombre)}</b></div></button>` : ''}
       <div class="su-lechuza">${owl(p.lechuza.color)}<div><small>${mio ? 'Mi lechuza' : 'Su lechuza'}</small><b>${esc(p.lechuza.nombre)}</b></div></div></div>
-    <div class="polas"></div>
-    ${p.frase ? `<p class="frase mano">“${esc(p.frase)}”</p>` : ''}
+    <div class="polas" hidden></div>
+    ${p.frase ? `<p class="frase mano">${esc(p.frase)}</p>` : ''}
     ${chipsGustos(p, mio)}`;
 }
 function vistaBuzon(recienId) {
@@ -1037,7 +1038,7 @@ async function vistaCorreo() {
   if (!location.hash.startsWith('#correo')) return;
   S.cartas.clear();
   app.innerHTML = cabecera() + titulo + (lista.length ? lista.map(postHTML).join('')
-    : '<div class="vacio"><i>📜</i>Todavía no hay correo hoy.<br>Cuando alguien abra una lechuza, aparecerá aquí hasta la medianoche (hora Argentina).</div>');
+    : '<div class="vacio"><i>📜</i>Todavía no hay correo hoy.<br>Cuando alguien abra una lechuza (tú también), aparecerá aquí hasta la medianoche (hora Argentina).</div>');
 }
 function postHTML(c) {
   S.cartas.set(c.id, c);
