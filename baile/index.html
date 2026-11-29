@@ -227,20 +227,6 @@ body[data-temporada=corazones] .pluma{opacity:.75;width:20px;height:20px}
 body[data-temporada=otono] .pluma{opacity:.85;width:24px;height:24px}
 body[data-temporada=nieve] .pluma svg{animation-duration:5s}
 .carta-bloque{margin-bottom:18px}
-.carta-papel{position:relative;padding:14px 16px 10px;margin:0 2px;color:var(--tinta);filter:drop-shadow(0 6px 9px rgba(0,0,0,.45));animation:aparecer .35s ease-out}
-.recien .carta-papel{filter:drop-shadow(0 0 12px rgba(242,200,121,.95)) drop-shadow(0 6px 9px rgba(0,0,0,.45))}
-.hoja-papel{position:absolute;inset:0;z-index:0;background-color:var(--c1);background-image:
-  linear-gradient(180deg,transparent 49.2%,rgba(90,60,25,.16) 49.8%,rgba(255,255,255,.45) 50.4%,transparent 51.4%),
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
-  radial-gradient(ellipse at 15% 0%,rgba(255,255,255,.7),transparent 55%),linear-gradient(180deg,var(--c1),var(--c2))}
-.carta-papel>*:not(.hoja-papel){position:relative;z-index:1}
-.carta-papel .arriba{display:flex;align-items:flex-start;gap:8px}
-.carta-papel .quien{flex:1;min-width:0;font-family:'Patrick Hand',cursive;font-size:1rem;color:var(--tinta2);line-height:1.25;padding-top:2px;overflow-wrap:anywhere}
-.carta-papel .quien .de-link{font-family:'IM Fell English',serif;font-weight:400;font-size:1.04rem;color:var(--tinta);text-decoration:none}
-.carta-papel .mano{background:none;margin-top:4px}
-.pie-carta{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:2px}
-.pie-carta .traida{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:.92rem;color:var(--tinta2);margin:0;text-align:left}
-.firma{font-family:'Pinyon Script',cursive;font-size:1.4rem;color:#4a2f1c;white-space:nowrap;line-height:1.1}
 .est{position:relative;flex:0 0 auto;width:50px;padding:4px;border:0;background:none;transform:rotate(5deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));margin:-4px -4px 0 0}
 .est:before{content:"";position:absolute;inset:0;background:#fffdf6;-webkit-mask:radial-gradient(circle 2.4px at 2.4px 2.4px,transparent 98%,#000) -2.4px -2.4px/6.6px 6.6px;mask:radial-gradient(circle 2.4px at 2.4px 2.4px,transparent 98%,#000) -2.4px -2.4px/6.6px 6.6px}
 .est:after{content:"";position:absolute;inset:3px;background:#fffdf6}
@@ -250,10 +236,6 @@ body[data-temporada=nieve] .pluma svg{animation-duration:5s}
 .fuera .reac-btn,.fuera .responder{color:#fff3d6;border:1px solid rgba(242,200,121,.45);background:rgba(255,247,230,.1)}
 .fuera .reac-btn.hecha{color:#f6d58a;border-color:#f2c879;background:rgba(242,200,121,.18)}
 .fuera .responder{display:inline-block;margin:0;font-size:.78rem;font-weight:800;padding:5px 11px;border-radius:99px}
-.resp-burbuja{position:relative;display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border-radius:14px;background:#fff8ea;color:var(--tinta);box-shadow:0 6px 14px rgba(0,0,0,.35)}
-.resp-burbuja:after{content:"";position:absolute;left:26px;bottom:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fff8ea}
-.resp-burbuja>div{min-width:0}
-.resp-burbuja b{font-family:'IM Fell English',serif;font-weight:400;font-size:1.02rem}
 .post2{margin-bottom:24px}
 .post2 .post-c{margin-bottom:10px;color:#fff3d6}
 .post2 .post-c .meta{color:#d8c39b}
@@ -265,6 +247,28 @@ body[data-temporada=nieve] .pluma svg{animation-duration:5s}
 .propio-foto{flex:0 0 auto;width:104px;height:104px;border-radius:12px;border:2px dashed rgba(120,80,40,.4);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.8rem;color:#a8622a;padding:0;overflow:hidden}
 .propio-foto small{font:800 .72rem Nunito}
 .propio-foto img{width:100%;height:100%;object-fit:cover}
+.hojita{position:relative;padding:8px 16px 6px;color:#2b2420;font-family:'Patrick Hand',cursive;background:var(--fondo);box-shadow:0 8px 16px rgba(0,0,0,.4);animation:aparecer .35s ease-out;border-radius:2px}
+.recien .hojita{box-shadow:0 0 0 3px rgba(242,200,121,.9),0 0 22px rgba(242,200,121,.6),0 8px 16px rgba(0,0,0,.4)}
+/* cada renglón mide 28px y su línea queda justo debajo de las letras */
+.renglon{line-height:28px;background:repeating-linear-gradient(180deg,transparent 0 22px,var(--linea) 22px 23px,transparent 23px 28px)}
+.hojita .quien{font-size:1rem;color:#6b625a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:52px}
+.hojita .quien small{font-size:.86rem}
+.hojita .quien .de-link{font-family:'IM Fell English',serif;font-weight:400;font-size:1.04rem;color:#2b2420;text-decoration:none}
+.hojita .texto{font-size:1.18rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.hojita .pie{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.hojita .firma{font-family:'Patrick Hand',cursive;font-size:1.16rem;color:#3b3530;white-space:nowrap}
+.hojita .traida{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:.92rem;color:#7a7066;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hojita .musica{margin:6px 0 8px}
+.hojita .est{position:absolute;right:10px;top:4px;margin:0;z-index:2}
+.hueco-est{float:right;width:46px;height:26px}
+.cita{background:#fff8ea;border-radius:14px;padding:12px;color:var(--tinta);box-shadow:0 8px 18px rgba(0,0,0,.4)}
+.cita .hojita{box-shadow:0 2px 6px rgba(0,0,0,.18);animation:none}
+.cita-cab{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.cita-cab>div{min-width:0}
+.cita-cab b{font-family:'IM Fell English',serif;font-weight:400;font-size:1.05rem}
+.cita-txt{font-family:'Patrick Hand',cursive;font-size:1.2rem;line-height:1.3;color:#2b1c10;white-space:pre-wrap;overflow-wrap:anywhere}
+.cita-txt.solo{margin-bottom:10px}
+.recien .cita{box-shadow:0 0 0 3px rgba(242,200,121,.9),0 0 22px rgba(242,200,121,.6)}
 /* ---------- Reacciones */
 .reac-fila{position:relative;display:flex;align-items:center;gap:8px;margin-top:10px;min-height:4px}
 .reac-res{display:inline-flex;align-items:center;padding:3px 9px 3px 4px;border-radius:99px;background:rgba(255,255,255,.75);border:0;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:.82rem;color:var(--tinta)}
@@ -870,19 +874,8 @@ function reacHTML(c) {
 }
 // La respuesta de quien recibió la carta: sale encima, como citar un tweet
 // ---------- La carta abierta: papel de verdad (bordes irregulares, el doblez, el regalo como estampilla y la firma)
-const PAPEL_COLOR = { pergamino: ['#fbf3e1', '#ecdcb8'], rosa: ['#fdf0f2', '#f3cfd8'], lavanda: ['#f6f1fc', '#ddd0f0'], menta: ['#f1faf4', '#cfe9da'], celeste: ['#f2f7fd', '#cddff3'] };
-const BORDES = new Map();
-function bordes(semilla) {   // bordes irregulares, siempre iguales para la misma carta
-  if (BORDES.has(semilla)) return BORDES.get(semilla);
-  let r = (semilla * 7919 + 13) % 233280; const az = () => (r = (r * 9301 + 49297) % 233280) / 233280;
-  const pts = [], n = 24;
-  for (let i = 0; i <= n; i++) pts.push([(i / n) * 100, az() * 2.2]);
-  for (let i = 0; i <= 10; i++) pts.push([100 - az() * 1.4, (i / 10) * 100]);
-  for (let i = n; i >= 0; i--) pts.push([(i / n) * 100, 100 - az() * 2.2]);
-  for (let i = 10; i >= 0; i--) pts.push([az() * 1.4, (i / 10) * 100]);
-  const t = pts.map(([x, y]) => x.toFixed(2) + '% ' + y.toFixed(2) + '%').join(',');
-  BORDES.set(semilla, t); return t;
-}
+const PAPEL_COLOR = { pergamino: ['#fffcf4', 'rgba(110,95,70,.3)'], rosa: ['#fff4f6', 'rgba(200,90,120,.32)'], lavanda: ['#f8f4ff', 'rgba(120,90,190,.3)'],
+  menta: ['#f3fbf6', 'rgba(60,140,100,.3)'], celeste: ['#f3f8ff', 'rgba(60,110,190,.32)'] };
 function regaloInfo(c) {
   if (!c.regalo) return null;
   if (c.regalo === 'propio') return { id: 'propio', n: c.regalo_titulo || 'Un regalo', d: '', foto: c.regalo_foto };
@@ -891,28 +884,30 @@ function regaloInfo(c) {
 function papelHTML(c) {
   const col = PAPEL_COLOR[c.papel] || PAPEL_COLOR.pergamino, r = regaloInfo(c);
   const anon = c.anonimo || !c.de;
-  return `<div class="carta-papel" data-carta="${c.id}" style="transform:rotate(${c.id % 2 ? -0.7 : 0.6}deg)">
-    <span class="hoja-papel" style="--c1:${col[0]};--c2:${col[1]};clip-path:polygon(${bordes(c.id)})"></span>
-    <div class="arriba"><div class="quien">${anon ? '🤫 Anónima' : `De <button type="button" class="de-link" data-ir="#persona/${c.de.id}">${esc(c.de.nombre)}</button>`} · ${hace(c.abierta || c.creada)}</div>
-      ${r ? `<button type="button" class="est" data-ver-regalo="${c.id}" aria-label="Ver el regalo: ${esc(r.n)}">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : dib(r.id)}</button>` : ''}</div>
-    <div class="mano">${esc(c.nota)}</div>
+  return `<div class="hojita" data-carta="${c.id}" style="--fondo:${col[0]};--linea:${col[1]}">
+    <div class="renglon quien">${anon ? '🤫 Anónima' : `De <button type="button" class="de-link" data-ir="#persona/${c.de.id}">${esc(c.de.nombre)}</button>`} <small>· ${hace(c.abierta || c.creada)}</small></div>
+    ${r ? `<button type="button" class="est" data-ver-regalo="${c.id}" aria-label="Ver el regalo: ${esc(r.n)}">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : dib(r.id)}</button>` : ''}
+    <div class="renglon texto">${r ? '<span class="hueco-est"></span>' : ''}${esc(c.nota)}</div>
     ${c.musica ? `<div class="musica">${reproductor(c.musica)}</div>` : ''}
-    <div class="pie-carta">${c.lechuza ? `<span class="traida">🦉 La trajo ${esc(c.lechuza.nombre)}</span>` : '<span></span>'}<span class="firma">— ${esc(anon ? 'Anónimo' : corto(c.de.nombre))}</span></div>
+    <div class="renglon pie">${c.lechuza ? `<span class="traida">🦉 La trajo ${esc(c.lechuza.nombre)}</span>` : '<span></span>'}<span class="firma">— ${esc(anon ? 'Anónimo' : corto(c.de.nombre))}</span></div>
   </div>`;
 }
-// La respuesta de quien recibió la carta: sale encima, como citar un tweet
-const respHTML = (c, quien) => c.respuesta ? `<div class="resp-burbuja">${quien ? av(quien, 's') : ''}<div>${quien ? `<b>${esc(quien.nombre)}</b>` : ''}<div class="resp-texto">${esc(c.respuesta)}</div></div></div>` : '';
+// La respuesta de quien recibió la carta: arriba, con su foto y su nombre, y la carta citada debajo (como citar un tweet)
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-ver-regalo]'); if (!b) return;
   const c = S.cartas.get(+b.dataset.verRegalo), r = c && regaloInfo(c); if (!r) return;
   hoja(`<div class="regalo-grande">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : dib(r.id)}</div><h3 class="titulo-hoja">${esc(r.n)}</h3>
     ${r.d ? `<p class="reg-desc">“${esc(r.d)}”</p>` : ''}<p class="texto-hoja">${c.anonimo || !c.de ? 'Un regalo anónimo' : 'Un regalo de ' + esc(c.de.nombre)}</p>`);
 });
+function citada(c, quien) {
+  if (!c.respuesta) return papelHTML(c);
+  return `<div class="cita">${quien ? `<div class="cita-cab">${av(quien, 's')}<div><b>${esc(quien.nombre)}</b><div class="cita-txt">${esc(c.respuesta)}</div></div></div>`
+    : `<div class="cita-txt solo">${esc(c.respuesta)}</div>`}${papelHTML(c)}</div>`;
+}
 function cartaHTML(c, recien, quien, mia) {
   S.cartas.set(c.id, c);
-  return `<div class="carta-bloque ${recien ? 'recien' : ''}" data-bloque="${c.id}">
-    ${respHTML(c, quien)}${papelHTML(c)}
-    <div class="fuera">${reacHTML(c)}${mia ? `<button type="button" class="responder" data-responder="${c.id}">💬 ${c.respuesta ? 'Editar mi respuesta' : 'Responder'}</button>` : ''}</div></div>`;
+  return `<div class="carta-bloque ${recien ? 'recien' : ''}" data-bloque="${c.id}">${citada(c, quien)}
+    <div class="fuera">${reacHTML(c)}${mia ? `<button type="button" class="responder" data-responder="${c.id}">💬 ${c.respuesta ? 'Editar respuesta' : 'Responder'}</button>` : ''}</div></div>`;
 }
 
 function especialHTML(it, recien) {
@@ -1313,7 +1308,7 @@ function postHTML(c) {
   return `<article class="post2">
     <button type="button" class="post-c" data-ir="#persona/${c.para.id}">${av(c.para, 'm')}<div class="q"><b>${esc(c.para.nombre)}</b> ${c.para.estado ? `<span class="estado">${esc(c.para.estado)}</span>` : ''}
       <div class="meta">${c.respuesta ? 'respondió una lechuza' : 'recibió una lechuza'} · ${hace(c.respuesta ? c.respondida : c.abierta)}</div></div></button>
-    ${respHTML(c, null)}${papelHTML(c)}
+    ${citada(c, null)}
     <div class="fuera">${reacHTML(c)}</div></article>`;
 }
 

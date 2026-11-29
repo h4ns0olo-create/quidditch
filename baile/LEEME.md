@@ -30,10 +30,10 @@ Esta carpeta se llama `baile` por historia: no hace falta tocarla.
 - **⚙️ Ajustes.** Vista previa de tu buzón, tu lechuza, buzón público o privado, persona especial, lechuzas bloqueadas, cambiar PIN y cerrar sesión.
 
 **Más cosas:**
-- **Las cartas abiertas se ven como papel de verdad**: bordes irregulares, el doblez del sobre, el regalo como estampilla (tócala para verlo en grande) y la firma de quien la manda.
+- **Las cartas abiertas son una hojita rayada** (del color que eligió quien escribe), con cada letra sobre su línea, el regalo como estampilla (tócala para verlo en grande) y la firma de quien la manda.
 - **Regalo propio:** además de los regalos de la lista, puedes mandar el tuyo: escribes qué es y subes su foto.
 - **Las cartas** pueden llevar regalo y canción (YouTube desde el minuto que elijas, o Spotify). Se pueden mandar **con tu nombre o anónimas**. Cada persona puede mandar hasta 20 al día.
-- **Responder una carta.** Quien la recibió puede escribir algo encima (por ejemplo "¡Gracias! ❤️"), como citar un tweet. Sale en su buzón y en el Correo del día. Se puede editar o quitar.
+- **Responder una carta.** Quien la recibió puede escribir algo (por ejemplo "¡Gracias! ❤️"): sale arriba con su foto y su nombre, y la carta citada debajo, como citar un tweet. Se ve en su buzón y en el Correo del día. Se puede editar o quitar.
 - **Reacciones con emoji.** Hay 7 rápidos y un botón ＋ para elegir cualquier emoji del teclado. Se quedan para siempre y no avisan. Tocándolas ves quién reaccionó y con qué.
 - **Fotos.** Una de perfil (en un circulito) y, si quieres, dos más que salen como fotos instantáneas (si no subes fotos extra, no sale ninguna). Al subirlas se ajustan con el dedo, y se pueden reajustar después en *Editar perfil*.
 - **Cumpleaños** (opcional, sin el año). Ese día sale un pastelito en el buzón, en la lista de Enviar y arriba del Correo del día, para que todos le escriban.
