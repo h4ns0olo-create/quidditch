@@ -11,9 +11,7 @@
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const WS = BASE.replace(/^http/, "ws") + "/ws";
 const CASAS = ["gryffindor", "hufflepuff", "ravenclaw", "slytherin"];
-const CURSOS = ["Cuidado de criaturas mágicas", "Pociones (años mayores)", "Pociones (años menores)",
-  "Historia de la magia", "DCLAO", "Encantamientos", "Vuelo", "Aparición", "Aritmancia", "Astronomía",
-  "Runas antiguas", "Adivinación"];
+const CURSOS = ["Defensa contra las Artes Oscuras", "Duelo mágico", "Pociones", "Transformaciones", "Vuelo", "Estudios muggles", "Astronomía", "Historia de la magia", "Encantamientos", "Adivinación", "Alquimia", "Aparición", "Cuidado de criaturas mágicas", "Herbología"];
 
 let fallos = 0;
 function ok(cond, texto) {
@@ -67,7 +65,7 @@ ok(visitantes.every((v) => v.ultimo && v.ultimo.puntos), "los 80 reciben el marc
 visitantes[0].ws.send("ping");
 
 // ---------------------------------------------------------------
-console.log("— 12 profesores (cada uno con su curso) + directora suman y restan a la vez");
+console.log("— 14 profesores (cada uno con su curso) + directora suman y restan a la vez");
 const tokProf = await entrar("profesores");
 ok((await api("/api/cambio", { token: tokProf, datos: { casa: "ravenclaw", modo: "sumar", cantidad: 5, motivo: "sin curso" } })).status === 400,
   "con la clave de profesores, primero hay que elegir curso");
@@ -78,7 +76,7 @@ const tokens = await Promise.all(CURSOS.map(async (curso) => {
   return r.nombre === curso ? t : null;
 }));
 tokens.push(await entrar("directora"));
-ok(tokens.every(Boolean), "la clave de profesores funciona en los 12 cursos, y la de la directora también");
+ok(tokens.every(Boolean), "la clave de profesores funciona en los 14 cursos, y la de la directora también");
 
 // Primero una base para que las restas no dejen nada en negativo
 await Promise.all(CASAS.map((casa) => api("/api/cambio", { token: dev, datos: { casa, modo: "sumar", cantidad: 100, motivo: "base de la prueba" } })));
@@ -118,7 +116,7 @@ console.log(`   (cada visitante recibió entre ${Math.min(...recibidos)} y ${Mat
 // ---------------------------------------------------------------
 console.log("— Permisos y valores inválidos (el servidor los rechaza)");
 const curso = tokens[0];
-const dir = tokens[12];
+const dir = tokens[tokens.length - 1]; // la última es la directora
 ok((await api("/api/cambio", { datos: { casa: "ravenclaw", modo: "sumar", cantidad: 5, motivo: "sin login" } })).status === 401, "sin contraseña no se puede sumar");
 ok((await api("/api/registro", { token: curso })).status === 403, "un curso NO ve el registro");
 const reg = await api("/api/registro", { token: dir });

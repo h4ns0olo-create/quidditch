@@ -75,10 +75,7 @@ siguiente. Al terminar, toca **Deploy**.
 | `CLAVE_DESARROLLADOR` | Tú (desarrollador) |
 
 Con la clave de profesores, la pantalla pregunta "¿De qué curso eres?" y el
-registro anota ese curso en cada cambio. Los cursos son: Cuidado de criaturas
-mágicas, Pociones (años mayores), Pociones (años menores), Historia de la magia,
-DCLAO, Encantamientos, Vuelo, Aparición, Aritmancia, Astronomía, Runas antiguas
-y Adivinación.
+registro anota ese curso en cada cambio. Los cursos son: Defensa contra las Artes Oscuras, Duelo mágico, Pociones, Transformaciones, Vuelo, Estudios muggles, Astronomía, Historia de la magia, Encantamientos, Adivinación, Alquimia, Aparición, Cuidado de criaturas mágicas y Herbología.
 
 Reglas de las contraseñas:
 - Mínimo 6 caracteres (mejor 10 o más). Las más cortas se ignoran.

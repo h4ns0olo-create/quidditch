@@ -30,18 +30,20 @@ const CUENTAS = [
 
 // Con la clave de profesores, cada uno elige su curso al entrar (queda en el registro).
 const CURSOS = [
-  "Cuidado de criaturas mágicas",
-  "Pociones (años mayores)",
-  "Pociones (años menores)",
-  "Historia de la magia",
-  "DCLAO",
-  "Encantamientos",
+  "Defensa contra las Artes Oscuras",
+  "Duelo mágico",
+  "Pociones",
+  "Transformaciones",
   "Vuelo",
-  "Aparición",
-  "Aritmancia",
+  "Estudios muggles",
   "Astronomía",
-  "Runas antiguas",
+  "Historia de la magia",
+  "Encantamientos",
   "Adivinación",
+  "Alquimia",
+  "Aparición",
+  "Cuidado de criaturas mágicas",
+  "Herbología",
 ];
 
 // ---------- Reglas ----------
